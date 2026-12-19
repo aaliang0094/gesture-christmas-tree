@@ -36,7 +36,9 @@ const fragmentShader = /* glsl */ `
  * 粒子池固定大小，CPU 更新位置，加色混合配合 Bloom 发光。
  */
 export class Fireworks {
-  constructor(scene, { pixelRatio = 1 } = {}) {
+  constructor(scene, { pixelRatio = 1, onLaunch, onExplode } = {}) {
+    this.onLaunch = onLaunch || null;
+    this.onExplode = onExplode || null;
     this.rand = mulberry32(8181);
     this.time = 0;
     this.active = false;
@@ -164,6 +166,7 @@ export class Fireworks {
     const tz = -6 + r() * 10;
     const ty = 8.5 + r() * 5;
     const dur = 0.7 + r() * 0.25;
+    this.onLaunch?.();
     this.rockets.push({
       x: tx * 0.3,
       y: 0.6,
@@ -178,6 +181,7 @@ export class Fireworks {
   }
 
   _explode(x, y, z) {
+    this.onExplode?.();
     const r = this.rand;
     const count = 240 + Math.floor(r() * 140);
     const cA = this._pickColor();

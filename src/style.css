@@ -283,6 +283,14 @@ body.ui-hidden .toolbar {
   .toolbar {
     gap: 6px;
     padding: 6px 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 6px;
+    border-radius: 22px;
+  }
+
+  .toolbar .divider {
+    display: none;
   }
 
   .tool-btn {

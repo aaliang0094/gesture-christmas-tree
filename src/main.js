@@ -14,6 +14,7 @@ import { PointerControls } from './interaction/pointerControls.js';
 import { pickRippleOrigin } from './interaction/rippleMath.js';
 import { Toolbar } from './ui/toolbar.js';
 import { Countdown } from './ui/countdown.js';
+import { SoundEngine } from './audio/soundEngine.js';
 import { THEMES, THEME_ORDER, mixTheme } from './config/themes.js';
 import { TREE, QUALITY_PRESETS, pickInitialQuality } from './config/constants.js';
 
@@ -58,8 +59,13 @@ function start() {
     rippleUniforms: ripples.uniforms,
   });
   const snow = new Snow(engine.scene, { count: preset.snowCount, pixelRatio: engine.pixelRatio });
+  const sound = new SoundEngine();
   const shootingStars = new ShootingStars(engine.scene);
-  const fireworks = new Fireworks(engine.scene, { pixelRatio: engine.pixelRatio });
+  const fireworks = new Fireworks(engine.scene, {
+    pixelRatio: engine.pixelRatio,
+    onLaunch: () => sound.playLaunch(),
+    onExplode: () => sound.playExplosion(),
+  });
   const topStar = new TopStar(engine.scene);
 
   // 点击画布 → 计算 3D 波纹起点（树上或地面）并触发水波荡漾
@@ -71,6 +77,7 @@ function start() {
     raycaster.setFromCamera(ndc, engine.camera);
     const origin = pickRippleOrigin(raycaster.ray.origin, raycaster.ray.direction);
     ripples.spawn(origin, 1);
+    sound.playRipple();
   };
 
   const controls = new PointerControls(canvas, engine.camera, { onClick: handleClick });
@@ -155,11 +162,43 @@ function start() {
     }
   };
 
+  // ---------- 声音：首次交互解锁 AudioContext，音乐偏好写入 localStorage ----------
+  const MUSIC_KEY = 'gesture-tree-music';
+  const savedMusic = (() => {
+    try {
+      return localStorage.getItem(MUSIC_KEY) === 'on';
+    } catch {
+      return false;
+    }
+  })();
+  let musicOn = false;
+  const handleMusic = () => {
+    sound.unlock();
+    musicOn = sound.toggleMusic();
+    toolbar.setMusic(musicOn);
+    try {
+      localStorage.setItem(MUSIC_KEY, musicOn ? 'on' : 'off');
+    } catch {
+      /* 忽略隐私模式下的存储失败 */
+    }
+  };
+  const onFirstGesture = () => {
+    sound.unlock();
+    if (savedMusic && !musicOn && !sound.musicOn) {
+      sound.startMusic();
+      musicOn = true;
+      toolbar.setMusic(true);
+    }
+  };
+  window.addEventListener('pointerdown', onFirstGesture);
+  window.addEventListener('keydown', onFirstGesture);
+
   const toolbar = new Toolbar({
     initialTheme: themeCurrent.id,
     onMode: setMode,
     onTheme: setTheme,
     onFireworks: handleFireworks,
+    onMusic: handleMusic,
     onRotate: (on) => {
       controls.autoRotate = on;
     },
@@ -179,11 +218,12 @@ function start() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) engine.pause();
     else engine.start();
+    sound.setPageHidden(document.hidden);
   });
 
   engine.start();
   // 暴露调试句柄，方便在控制台查看状态
-  window.__tree = { engine, tree, controls, ripples, fireworks, countdown, toolbar, setMode, setTheme, qualityId };
+  window.__tree = { engine, tree, controls, ripples, fireworks, countdown, toolbar, sound, setMode, setTheme, qualityId };
 }
 
 try {

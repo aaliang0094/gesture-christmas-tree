@@ -4,11 +4,13 @@ import { THEMES, THEME_ORDER } from '../config/themes.js';
  * 工具栏、主题色块与键盘快捷键
  */
 export class Toolbar {
-  constructor({ onMode, onTheme, onRotate, onFireworks, initialTheme }) {
+  constructor({ onMode, onTheme, onRotate, onFireworks, onMusic, initialTheme }) {
     this.onMode = onMode;
     this.onTheme = onTheme;
     this.onRotate = onRotate;
     this.onFireworks = onFireworks;
+    this.onMusic = onMusic;
+    this.musicOn = false;
     this.mode = 'tree';
     this.rotating = true;
     this.uiHidden = false;
@@ -16,6 +18,7 @@ export class Toolbar {
 
     this.btnMode = document.getElementById('btn-mode');
     this.btnFireworks = document.getElementById('btn-fireworks');
+    this.btnMusic = document.getElementById('btn-music');
     this.btnRotate = document.getElementById('btn-rotate');
     this.btnHide = document.getElementById('btn-hide');
     this.btnShow = document.getElementById('btn-show');
@@ -52,6 +55,9 @@ export class Toolbar {
     this.btnFireworks.addEventListener('click', () => {
       this.onFireworks?.();
     });
+    this.btnMusic.addEventListener('click', () => {
+      this.onMusic?.();
+    });
     this.btnRotate.addEventListener('click', () => {
       this.setRotate(!this.rotating);
     });
@@ -71,6 +77,8 @@ export class Toolbar {
         this.onMode(this.mode === 'tree' ? 'scatter' : 'tree');
       } else if (k === 'h') {
         this.setUIHidden(!this.uiHidden);
+      } else if (k === 'm') {
+        this.onMusic?.();
       } else if (k === 'escape' && this.uiHidden) {
         this.setUIHidden(false);
       } else if (k >= '1' && k <= '9') {
@@ -101,6 +109,13 @@ export class Toolbar {
       this.btnFireworks.classList.remove('fireworks-on');
     }
     this.btnFireworks.setAttribute('aria-pressed', String(state !== 'idle'));
+  }
+
+  setMusic(on) {
+    this.musicOn = on;
+    this.btnMusic.classList.toggle('fireworks-on', on);
+    this.btnMusic.textContent = on ? '音乐 开' : '音乐';
+    this.btnMusic.setAttribute('aria-pressed', String(on));
   }
 
   setTheme(id) {
