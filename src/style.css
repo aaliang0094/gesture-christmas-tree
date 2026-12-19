@@ -163,6 +163,32 @@ body::after {
   background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
+.tool-btn.fireworks-on {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.countdown {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+.countdown span {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 600;
+  font-size: clamp(6rem, 18vw, 12rem);
+  line-height: 1;
+  color: var(--accent);
+  text-shadow: 0 0 30px var(--accent), 0 0 90px var(--accent-soft), 0 6px 20px rgba(0, 0, 0, 0.6);
+}
+
 .divider {
   width: 1px;
   height: 20px;

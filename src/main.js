@@ -7,11 +7,13 @@ import { Snow } from './scene/snow.js';
 import { Dust } from './scene/dust.js';
 import { Bokeh } from './scene/bokeh.js';
 import { ShootingStars } from './scene/shootingStar.js';
+import { Fireworks } from './scene/fireworks.js';
 import { Ripples } from './scene/ripples.js';
 import { TopStar } from './scene/star.js';
 import { PointerControls } from './interaction/pointerControls.js';
 import { pickRippleOrigin } from './interaction/rippleMath.js';
 import { Toolbar } from './ui/toolbar.js';
+import { Countdown } from './ui/countdown.js';
 import { THEMES, THEME_ORDER, mixTheme } from './config/themes.js';
 import { TREE, QUALITY_PRESETS, pickInitialQuality } from './config/constants.js';
 
@@ -57,6 +59,7 @@ function start() {
   });
   const snow = new Snow(engine.scene, { count: preset.snowCount, pixelRatio: engine.pixelRatio });
   const shootingStars = new ShootingStars(engine.scene);
+  const fireworks = new Fireworks(engine.scene, { pixelRatio: engine.pixelRatio });
   const topStar = new TopStar(engine.scene);
 
   // 点击画布 → 计算 3D 波纹起点（树上或地面）并触发水波荡漾
@@ -80,6 +83,7 @@ function start() {
   engine.add(tree);
   engine.add(snow);
   engine.add(shootingStars);
+  engine.add(fireworks);
   engine.add(topStar);
   engine.add(controls);
 
@@ -99,6 +103,7 @@ function start() {
     snow.setColor(theme.snow);
     shootingStars.setColors(theme);
     ripples.setColor(theme.star);
+    fireworks.setPalette(theme.palette, theme.star);
     const root = document.documentElement.style;
     root.setProperty('--accent', theme.accent);
     root.setProperty('--accent-soft', theme.accentSoft);
@@ -132,10 +137,29 @@ function start() {
     toolbar.setTheme(id);
   };
 
+  // ---------- 烟花：点击 → 3 秒倒计时 → 循环燃放，再点停止 ----------
+  const countdown = new Countdown(document.getElementById('countdown'), document.getElementById('countdown-num'));
+  const handleFireworks = () => {
+    if (toolbar.fireworksState === 'idle') {
+      toolbar.setFireworksState('counting');
+      countdown.start(3, () => {
+        fireworks.start();
+        toolbar.setFireworksState('playing');
+      });
+    } else if (toolbar.fireworksState === 'counting') {
+      countdown.cancel();
+      toolbar.setFireworksState('idle');
+    } else {
+      fireworks.stop();
+      toolbar.setFireworksState('idle');
+    }
+  };
+
   const toolbar = new Toolbar({
     initialTheme: themeCurrent.id,
     onMode: setMode,
     onTheme: setTheme,
+    onFireworks: handleFireworks,
     onRotate: (on) => {
       controls.autoRotate = on;
     },
@@ -148,6 +172,7 @@ function start() {
     dust.setPixelRatio(engine.pixelRatio);
     bokeh.setPixelRatio(engine.pixelRatio);
     backdrop.setPixelRatio(engine.pixelRatio);
+    fireworks.setPixelRatio(engine.pixelRatio);
     controls.setAspect(engine.aspect);
   });
 
@@ -158,7 +183,7 @@ function start() {
 
   engine.start();
   // 暴露调试句柄，方便在控制台查看状态
-  window.__tree = { engine, tree, controls, ripples, setMode, setTheme, qualityId };
+  window.__tree = { engine, tree, controls, ripples, fireworks, countdown, toolbar, setMode, setTheme, qualityId };
 }
 
 try {

@@ -16,6 +16,10 @@
       <p id="error-text">请使用支持 WebGL2 的浏览器并开启硬件加速。</p>
     </div>
 
+    <div id="countdown" class="countdown hidden" aria-live="assertive">
+      <span id="countdown-num">3</span>
+    </div>
+
     <div id="ui">
       <header class="topbar">
         <p class="eyebrow">Gesture Christmas Tree</p>
@@ -28,6 +32,9 @@
       <div class="toolbar" role="toolbar" aria-label="场景控制">
         <button id="btn-mode" class="tool-btn primary" type="button" title="切换圣诞树 / 星云形态 (X)">
           星云散开
+        </button>
+        <button id="btn-fireworks" class="tool-btn" type="button" title="放烟花（3 秒倒计时）" aria-pressed="false">
+          放烟花
         </button>
         <div class="divider" aria-hidden="true"></div>
         <div id="theme-group" class="theme-group" role="group" aria-label="主题配色"></div>
