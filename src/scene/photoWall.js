@@ -37,10 +37,16 @@ function buildPolaroidTexture(dataUrl) {
 
   const img = new Image();
   img.onload = () => {
-    const scale = Math.min(innerW / img.width, innerH / img.height);
+    // 裁剪铺满照片区域（cover），避免横图上下、竖图两侧留出空条
+    const scale = Math.max(innerW / img.width, innerH / img.height);
     const dw = img.width * scale;
     const dh = img.height * scale;
+    g.save();
+    g.beginPath();
+    g.rect(pad, top, innerW, innerH);
+    g.clip();
     g.drawImage(img, pad + (innerW - dw) / 2, top + (innerH - dh) / 2, dw, dh);
+    g.restore();
     // 轻微压暗高光，减少彩照亮部泛光
     g.fillStyle = 'rgba(8, 8, 12, 0.08)';
     g.fillRect(pad, top, innerW, innerH);
