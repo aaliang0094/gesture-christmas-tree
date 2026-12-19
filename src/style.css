@@ -465,3 +465,122 @@ body.ui-hidden .toolbar {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+
+/* ---------- 手势 HUD 与准星 ---------- */
+.hand-video {
+  position: fixed;
+  left: -9999px;
+  top: -9999px;
+  width: 160px;
+  height: 120px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hand-hud {
+  position: fixed;
+  left: clamp(12px, 2vw, 24px);
+  bottom: 96px;
+  z-index: 2;
+  width: 176px;
+  padding: 8px;
+  border-radius: 14px;
+  background: rgba(10, 12, 22, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  color: var(--text);
+}
+
+.hand-hud-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.hand-status {
+  flex: 1;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hand-mini {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.72rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.hand-mini:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+#hand-preview {
+  display: block;
+  width: 160px;
+  height: 120px;
+  border-radius: 8px;
+  background: #05060c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hand-label {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+}
+
+.hand-hud.collapsed #hand-preview,
+.hand-hud.collapsed .hand-label {
+  display: none;
+}
+
+.hand-hud.collapsed {
+  width: auto;
+}
+
+.hand-reticle {
+  position: fixed;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid #fff3c4;
+  background: rgba(8, 5, 14, 0.35);
+  box-shadow: 0 0 8px rgba(255, 224, 130, 0.9), 0 0 16px rgba(255, 200, 95, 0.45),
+    inset 0 0 4px rgba(255, 232, 150, 0.45);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  transition: width 0.12s ease, height 0.12s ease, background 0.12s ease;
+}
+
+.hand-reticle.is-pinching {
+  width: 10px;
+  height: 10px;
+  background: rgba(255, 240, 190, 0.85);
+  box-shadow: 0 0 14px #ffe490, 0 0 26px rgba(255, 200, 95, 0.7);
+}
+
+body.ui-hidden .hand-hud {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.ui-hidden .hand-reticle {
+  display: none;
+}

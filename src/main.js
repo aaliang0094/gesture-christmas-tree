@@ -14,6 +14,7 @@ import { PhotoWall } from './scene/photoWall.js';
 import { TopStar } from './scene/star.js';
 import { PointerControls } from './interaction/pointerControls.js';
 import { pickRippleOrigin } from './interaction/rippleMath.js';
+import { GestureStateMachine, clamp } from './interaction/gestures.js';
 import { Toolbar } from './ui/toolbar.js';
 import { Countdown } from './ui/countdown.js';
 import { SoundEngine } from './audio/soundEngine.js';
@@ -163,6 +164,7 @@ function start() {
     topStar.setMorphTarget(next === 'scatter' ? 1 : 0);
     photoWall.setMode(next);
     toolbar.setMode(next);
+    gestureMachine.setMode(next);
   };
   const setTheme = (id) => {
     if (!THEMES[id] || (id === themeTo.id && themeT >= 1)) return;
@@ -258,6 +260,154 @@ function start() {
     if (photoWall.focusedId) photoWall.unfocus();
   });
 
+  // ---------- 手势控制（按需懒加载 MediaPipe 模块） ----------
+  const gestureMachine = new GestureStateMachine();
+  const handHud = document.getElementById('hand-hud');
+  const handStatus = document.getElementById('hand-status');
+  const handLabel = document.getElementById('hand-label');
+  const handCollapse = document.getElementById('hand-collapse');
+  const handClose = document.getElementById('hand-close');
+  const reticleEl = document.getElementById('hand-reticle');
+  let handTracker = null;
+  let handStarting = false;
+  let prevPointer = null;
+  let palmBase = 0;
+  let palmSum = 0;
+  let palmSamples = 0;
+  let palmSmooth = 0;
+
+  const handleHandState = (state) => {
+    handStatus.textContent = state.message;
+    if (state.status === 'requesting' || state.status === 'loading') {
+      handHud.classList.remove('hidden');
+      handHud.classList.remove('collapsed');
+      handLabel.textContent = state.message;
+      toolbar.setGestureState('loading');
+    } else if (state.status === 'active') {
+      handHud.classList.remove('hidden');
+      handHud.classList.remove('collapsed');
+      toolbar.setGestureState('active');
+    } else if (state.status === 'inactive') {
+      handHud.classList.add('hidden');
+      toolbar.setGestureState('idle');
+      reticleEl.classList.add('hidden');
+      prevPointer = null;
+    } else if (state.status === 'error') {
+      handHud.classList.add('hidden');
+      toolbar.setGestureState('idle');
+      reticleEl.classList.add('hidden');
+      photoPanel.toast(state.message);
+    }
+  };
+
+  const handleHandFrame = (features, now) => {
+    const { events, pointer } = gestureMachine.update(features, now);
+
+    for (const ev of events) {
+      if (ev.type === 'mode') {
+        const next = ev.mode === 'TREE' ? 'tree' : 'scatter';
+        if (mode !== next) {
+          setMode(next);
+          sound.playRipple();
+        }
+      } else if (ev.type === 'pinch:start') {
+        const px = clamp(pointer.x, -1, 1);
+        const py = clamp(pointer.y, -1, 1);
+        ndc.set(px, py);
+        raycaster.setFromCamera(ndc, engine.camera);
+        if (photoWall.focusedId) {
+          photoWall.unfocus();
+        } else {
+          const photoId = photoWall.pick(raycaster);
+          if (photoId) {
+            photoWall.focus(photoId);
+          } else {
+            const origin = pickRippleOrigin(raycaster.ray.origin, raycaster.ray.direction);
+            ripples.spawn(origin, 1);
+            sound.playRipple();
+          }
+        }
+      } else if (ev.type === 'pinch:end') {
+        if (photoWall.focusedId) photoWall.unfocus();
+      } else if (ev.type === 'fireworks') {
+        if (toolbar.fireworksState === 'idle') handleFireworks();
+      }
+    }
+
+    if (pointer) {
+      const nx = clamp(pointer.x, -1.05, 1.05);
+      const ny = clamp(pointer.y, -1.05, 1.05);
+      reticleEl.classList.remove('hidden');
+      reticleEl.classList.toggle('is-pinching', pointer.pinch);
+      reticleEl.style.left = `${(nx * 0.5 + 0.5) * engine.width}px`;
+      reticleEl.style.top = `${(-ny * 0.5 + 0.5) * engine.height}px`;
+
+      // 移动手掌 → 拖拽式旋转视角（手停即停）
+      if (prevPointer) {
+        const dx = nx - prevPointer.x;
+        const dy = ny - prevPointer.y;
+        if (Math.abs(dx) > 0.0015) controls.targetYaw -= dx * 2.4;
+        if (Math.abs(dy) > 0.0015) controls.targetPitch = clamp(controls.targetPitch - dy * 1.8, -0.18, 0.85);
+      }
+      prevPointer = { x: nx, y: ny };
+
+      // 手掌离摄像头远近 → 缩放（以前 30 帧平均掌宽为基准）
+      if (palmSamples < 30) {
+        palmSum += pointer.palm;
+        palmSamples++;
+        palmBase = palmSum / palmSamples;
+        palmSmooth = pointer.palm;
+      } else {
+        palmSmooth += (pointer.palm - palmSmooth) * 0.12;
+        const ratio = palmSmooth / palmBase;
+        if (ratio > 1.12) {
+          controls.targetDistance = clamp(controls.targetDistance * 0.985, controls.minDistance, controls.maxDistance);
+        } else if (ratio < 0.88) {
+          controls.targetDistance = clamp(controls.targetDistance * 1.015, controls.minDistance, controls.maxDistance);
+        }
+      }
+    } else {
+      reticleEl.classList.add('hidden');
+      prevPointer = null;
+      palmSamples = 0;
+      palmSum = 0;
+    }
+  };
+
+  const toggleGesture = async () => {
+    if (handTracker && handTracker.active) {
+      handTracker.stop();
+      return;
+    }
+    if (handStarting) return;
+    handStarting = true;
+    try {
+      if (!handTracker) {
+        const { HandTracker } = await import('./interaction/handTracker.js');
+        handTracker = new HandTracker({
+          video: document.getElementById('hand-video'),
+          previewCanvas: document.getElementById('hand-preview'),
+          onStateChange: handleHandState,
+          onFrame: handleHandFrame,
+          onLabel: (text) => {
+            handLabel.textContent = text;
+          },
+        });
+        if (window.__tree) window.__tree.handTracker = handTracker;
+      }
+      await handTracker.start();
+    } catch (err) {
+      console.error(err);
+      photoPanel.toast('手势模块加载失败，请检查网络后重试');
+      toolbar.setGestureState('idle');
+    } finally {
+      handStarting = false;
+    }
+  };
+
+  handCollapse.addEventListener('click', () => handHud.classList.toggle('collapsed'));
+  handClose.addEventListener('click', () => handTracker?.stop());
+
   const toolbar = new Toolbar({
     initialTheme: themeCurrent.id,
     onMode: setMode,
@@ -265,6 +415,7 @@ function start() {
     onFireworks: handleFireworks,
     onMusic: handleMusic,
     onPhotos: () => photoPanel.toggle(),
+    onGesture: toggleGesture,
     onRotate: (on) => {
       controls.autoRotate = on;
     },
@@ -290,7 +441,7 @@ function start() {
 
   engine.start();
   // 暴露调试句柄，方便在控制台查看状态
-  window.__tree = { engine, tree, controls, ripples, lake, fireworks, countdown, toolbar, sound, photoWall, photoStore, photoPanel, setMode, setTheme, qualityId };
+  window.__tree = { engine, tree, controls, ripples, lake, fireworks, countdown, toolbar, sound, photoWall, photoStore, photoPanel, gestureMachine, setMode, setTheme, qualityId };
 }
 
 try {

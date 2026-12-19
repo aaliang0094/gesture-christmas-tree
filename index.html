@@ -39,6 +39,20 @@
 
     <div id="toast" class="toast hidden" role="status"></div>
 
+    <div id="hand-hud" class="hand-hud hidden">
+      <div class="hand-hud-head">
+        <span id="hand-status" class="hand-status">手势</span>
+        <button id="hand-collapse" class="hand-mini" type="button" title="收起/展开预览" aria-label="收起或展开手势预览">▾</button>
+        <button id="hand-close" class="hand-mini" type="button" title="关闭手势" aria-label="关闭手势控制">×</button>
+      </div>
+      <canvas id="hand-preview" width="160" height="120"></canvas>
+      <div id="hand-label" class="hand-label">等待手掌…</div>
+    </div>
+
+    <div id="hand-reticle" class="hand-reticle hidden" aria-hidden="true"></div>
+
+    <video id="hand-video" class="hand-video" playsinline muted autoplay></video>
+
     <div id="ui">
       <header class="topbar">
         <p class="eyebrow">Gesture Christmas Tree</p>
@@ -51,6 +65,9 @@
       <div class="toolbar" role="toolbar" aria-label="场景控制">
         <button id="btn-mode" class="tool-btn primary" type="button" title="切换圣诞树 / 星云形态 (X)">
           星云散开
+        </button>
+        <button id="btn-gesture" class="tool-btn" type="button" title="开启/关闭摄像头手势控制" aria-pressed="false">
+          手势
         </button>
         <button id="btn-fireworks" class="tool-btn" type="button" title="放烟花（3 秒倒计时）" aria-pressed="false">
           放烟花

@@ -4,8 +4,9 @@ import { THEMES, THEME_ORDER } from '../config/themes.js';
  * 工具栏、主题色块与键盘快捷键
  */
 export class Toolbar {
-  constructor({ onMode, onTheme, onRotate, onFireworks, onMusic, onPhotos, initialTheme }) {
+  constructor({ onMode, onTheme, onRotate, onFireworks, onMusic, onPhotos, onGesture, initialTheme }) {
     this.onMode = onMode;
+    this.onGesture = onGesture;
     this.onTheme = onTheme;
     this.onRotate = onRotate;
     this.onFireworks = onFireworks;
@@ -19,6 +20,7 @@ export class Toolbar {
 
     this.btnMode = document.getElementById('btn-mode');
     this.btnFireworks = document.getElementById('btn-fireworks');
+    this.btnGesture = document.getElementById('btn-gesture');
     this.btnMusic = document.getElementById('btn-music');
     this.btnPhotos = document.getElementById('btn-photos');
     this.btnRotate = document.getElementById('btn-rotate');
@@ -56,6 +58,9 @@ export class Toolbar {
     });
     this.btnFireworks.addEventListener('click', () => {
       this.onFireworks?.();
+    });
+    this.btnGesture.addEventListener('click', () => {
+      this.onGesture?.();
     });
     this.btnMusic.addEventListener('click', () => {
       this.onMusic?.();
@@ -116,6 +121,13 @@ export class Toolbar {
       this.btnFireworks.classList.remove('fireworks-on');
     }
     this.btnFireworks.setAttribute('aria-pressed', String(state !== 'idle'));
+  }
+
+  /** 手势按钮状态：idle / loading / active */
+  setGestureState(state) {
+    this.btnGesture.classList.toggle('fireworks-on', state === 'active');
+    this.btnGesture.textContent = state === 'active' ? '手势 开' : state === 'loading' ? '手势…' : '手势';
+    this.btnGesture.setAttribute('aria-pressed', String(state === 'active'));
   }
 
   setMusic(on) {
