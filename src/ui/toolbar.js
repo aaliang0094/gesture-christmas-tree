@@ -19,6 +19,8 @@ export class Toolbar {
     this.themeGroup = document.getElementById('theme-group');
 
     this._buildThemes(initialTheme);
+    this.btnRotate.setAttribute('aria-pressed', 'true');
+    this.btnMode.setAttribute('aria-pressed', 'false');
     this._bind();
   }
 
@@ -45,7 +47,7 @@ export class Toolbar {
       this.onMode(this.mode === 'tree' ? 'scatter' : 'tree');
     });
     this.btnRotate.addEventListener('click', () => {
-      this.onRotate(!this.rotating);
+      this.setRotate(!this.rotating);
     });
     this.btnHide.addEventListener('click', () => this.setUIHidden(true));
     this.btnShow.addEventListener('click', () => this.setUIHidden(false));
@@ -58,7 +60,7 @@ export class Toolbar {
       if (e.code === 'Space') {
         if (tag === 'BUTTON') return;
         e.preventDefault();
-        this.onRotate(!this.rotating);
+        this.setRotate(!this.rotating);
       } else if (k === 'x' || k === 't') {
         this.onMode(this.mode === 'tree' ? 'scatter' : 'tree');
       } else if (k === 'h') {
