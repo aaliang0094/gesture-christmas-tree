@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mulberry32 } from './treeLayout.js';
 
-const MAX = 6000;
+const MAX = 12000;
 const TAU = Math.PI * 2;
+const AMBIENT_STYLES = ['peony', 'peony', 'ring', 'willow', 'double', 'crackle'];
 
 const vertexShader = /* glsl */ `
   uniform float uPixelRatio;
@@ -42,8 +43,6 @@ export class Fireworks {
     this.camera = null;
     this.rand = mulberry32(8181);
     this.time = 0;
-    this.active = false;
-    this.nextLaunch = 0;
     this.rockets = [];
     this.palette = [
       [1.6, 1.2, 0.5],
@@ -106,18 +105,6 @@ export class Fireworks {
     this.uniforms.uPixelRatio.value = pr;
   }
 
-  /** 开始循环放烟花 */
-  start() {
-    if (this.active) return;
-    this.active = true;
-    this.nextLaunch = this.time + 0.05;
-  }
-
-  /** 停止发射新烟花，空中已有的继续放完 */
-  stop() {
-    this.active = false;
-  }
-
   _alloc() {
     for (let k = 0; k < MAX; k++) {
       const i = this.cursor;
@@ -172,9 +159,9 @@ export class Fireworks {
     return this.star;
   }
 
-  /** 单独发射一发普通烟花（供烟花秀编排使用） */
-  launch() {
-    this._launchRocket();
+  /** 单独发射一发普通烟花（供烟花秀编排使用）；style 指定花型，side 为 -1 左 / 0 随机 / 1 右 */
+  launch(style = null, side = 0) {
+    this._launchRocket({ style, side });
   }
 
   /** 发射一发「照片烟花」：升空后先聚成照片点阵，停留片刻再散开 */
@@ -198,23 +185,28 @@ export class Fireworks {
   _launchRocket(payload = null) {
     const r = this.rand;
     const isFormation = Boolean(payload && payload.sample && payload.sample.count > 0);
+    const aspect = this.camera?.aspect || 1.6;
     let tx;
     let ty;
     let tz;
     let dur;
     if (isFormation) {
-      // 造型烟花：爆点在画面中央偏上的天空，保证完整入镜
-      tx = (r() - 0.5) * 5.5;
+      // 造型烟花：爆点在画面中央偏上的天空，横屏居中略偏，竖屏收拢在画面中间
+      const spread = Math.min(2.75, 1.8 * aspect);
+      tx = (r() - 0.5) * 2 * spread;
       tz = -1.0 + r() * 2.5;
       ty = payload.type === 'text' ? 10.5 + r() * 0.2 : 9.5 + r() * 0.4;
       dur = 0.85 + r() * 0.15;
     } else {
-      // 爆炸高度控制在画面可见天空范围内（约 y 8.5–13.5）
-      tx = (r() - 0.5) * 22;
-      tz = -6 + r() * 10;
-      ty = 8.5 + r() * 5;
+      // 爆炸高度控制在画面可见天空范围内（约 y 8.5–13.5），横向范围跟随屏幕宽度
+      const halfW = Math.min(11.5, Math.max(2.6, 7.2 * aspect));
+      const side = payload?.side || 0;
+      tx = side ? side * halfW * (0.62 + r() * 0.26) : (r() - 0.5) * 2 * halfW * 0.92;
+      tz = -5 + r() * 8;
+      ty = 8.0 + r() * 4.0;
       dur = 0.7 + r() * 0.25;
     }
+    const style = payload?.style || AMBIENT_STYLES[Math.floor(r() * AMBIENT_STYLES.length)];
     this.onLaunch?.();
     this.rockets.push({
       x: tx * 0.3,
@@ -227,6 +219,7 @@ export class Fireworks {
       dur,
       trailColor: this.palette[2],
       type: isFormation ? payload.type : 'ambient',
+      style,
       sample: isFormation ? payload.sample : null,
     });
   }
@@ -264,6 +257,31 @@ export class Fireworks {
       fx = -e[8]; fy = -e[9]; fz = -e[10];
     }
 
+    // 图案外圈的金色光环：停留期间环绕图案，散开时随图案一起炸开
+    const haloR = Math.min(3.6, Math.max(sample.halfW * S, sample.halfH * S) + 0.45);
+    const haloCount = 84;
+    const haloStart = r() * TAU;
+    for (let i = 0; i < haloCount; i++) {
+      const a = haloStart + (i / haloCount) * TAU;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const hx = rx * ca + ux * sa;
+      const hy = ry * ca + uy * sa;
+      const hz = rz * ca + uz * sa;
+      const gold = i % 3 === 0 ? this.star : this.palette[2];
+      const sp = 1.4 + r() * 1.2;
+      this._spawn(
+        x + hx * haloR, y + hy * haloR, z + hz * haloR,
+        0, 0, 0,
+        [gold[0] * 1.15, gold[1] * 1.15, gold[2] * 1.15],
+        hold + 1.5 + r() * 0.5,
+        1.7 + r() * 1.2,
+        0, 0, 0.95,
+        hold,
+        [hx * sp + (r() - 0.5) * 0.6, hy * sp + 0.4, hz * sp + (r() - 0.5) * 0.6]
+      );
+    }
+
     for (let i = 0; i < sample.count; i++) {
       const px = sample.points[i * 2] * S;
       const py = sample.points[i * 2 + 1] * S;
@@ -291,48 +309,190 @@ export class Fireworks {
     }
   }
 
-  _explode(x, y, z) {
-    this.onExplode?.();
+  /** 球形爆开：通用的一次性球状花型 */
+  _sphereBurst(x, y, z, { count, speed, colors, sizeMin, sizeMax, lifeMin, lifeMax, drag = 1.7, gravity = -3.2, fadePow = 1.4, biasUp = 0 }) {
     const r = this.rand;
-    const count = 240 + Math.floor(r() * 140);
-    const cA = this._pickColor();
-    const cB = this._pickColor();
-    const speed = 4.8 + r() * 2.8;
-
-    // 爆心闪光
-    for (let k = 0; k < 6; k++) {
-      this._spawn(
-        x, y, z,
-        (r() - 0.5) * 1.5, (r() - 0.5) * 1.5, (r() - 0.5) * 1.5,
-        this.star, 0.3, 5 + r() * 3, 2.5, -0.5, 1.8
-      );
-    }
-
     for (let i = 0; i < count; i++) {
       const u = r() * 2 - 1;
       const phi = r() * TAU;
       const s = Math.sqrt(1 - u * u);
       const sp = speed * (0.5 + 0.5 * r());
-      const base = i < count * 0.62 ? cA : i < count * 0.88 ? cB : this.star;
+      const base = colors[Math.floor(r() * colors.length)];
       const color = [base[0] * 1.2, base[1] * 1.2, base[2] * 1.2];
-      const life = 1.35 + r() * 0.95;
+      const life = lifeMin + r() * (lifeMax - lifeMin);
       this._spawn(
         x, y, z,
         Math.cos(phi) * s * sp,
-        u * sp,
+        u * sp + biasUp,
         Math.sin(phi) * s * sp,
-        color, life, 2.2 + r() * 1.8, 1.7, -3.2, 1.4
+        color, life, sizeMin + r() * (sizeMax - sizeMin), drag, gravity, fadePow
       );
     }
   }
 
+  _burstPeony(x, y, z) {
+    const r = this.rand;
+    const cA = this._pickColor();
+    const cB = this._pickColor();
+    this._sphereBurst(x, y, z, {
+      count: 340 + Math.floor(r() * 140),
+      speed: 6.0 + r() * 3.0,
+      colors: [cA, cA, cA, cA, cB, cB, this.star],
+      sizeMin: 2.4, sizeMax: 4.4, lifeMin: 1.35, lifeMax: 2.3,
+    });
+  }
+
+  _burstDouble(x, y, z) {
+    const r = this.rand;
+    const cA = this._pickColor();
+    const cB = this._pickColor();
+    // 外层大球 + 内层小球，双色套层
+    this._sphereBurst(x, y, z, {
+      count: 250 + Math.floor(r() * 60),
+      speed: 7.0 + r() * 2.0,
+      colors: [cA, cA, cA, this.star],
+      sizeMin: 2.4, sizeMax: 4.0, lifeMin: 1.5, lifeMax: 2.2,
+    });
+    this._sphereBurst(x, y, z, {
+      count: 170 + Math.floor(r() * 50),
+      speed: 3.0 + r() * 1.2,
+      colors: [cB, cB, this.star],
+      sizeMin: 2.4, sizeMax: 3.8, lifeMin: 1.2, lifeMax: 1.8, gravity: -2.4,
+    });
+  }
+
+  _burstWillow(x, y, z) {
+    const r = this.rand;
+    const gold = this.palette[2];
+    // 金色垂柳：长寿、慢阻、强重力，拖出下垂的光丝
+    this._sphereBurst(x, y, z, {
+      count: 320 + Math.floor(r() * 80),
+      speed: 5.0 + r() * 2.0,
+      colors: [gold, gold, gold, this.star],
+      sizeMin: 2.2, sizeMax: 3.8, lifeMin: 2.3, lifeMax: 3.1,
+      drag: 1.25, gravity: -4.2, fadePow: 0.85, biasUp: 0.8,
+    });
+  }
+
+  _burstCrackle(x, y, z) {
+    const r = this.rand;
+    const cA = this._pickColor();
+    this._sphereBurst(x, y, z, {
+      count: 220 + Math.floor(r() * 60),
+      speed: 5.4 + r() * 2.4,
+      colors: [cA, cA, this.star],
+      sizeMin: 2.4, sizeMax: 3.8, lifeMin: 1.3, lifeMax: 2.0,
+    });
+    // 细碎闪烁的星屑
+    this._sphereBurst(x, y, z, {
+      count: 220 + Math.floor(r() * 60),
+      speed: 2.2 + r() * 3.2,
+      colors: [this.star, this.star, this.palette[2]],
+      sizeMin: 1.2, sizeMax: 2.4, lifeMin: 1.7, lifeMax: 2.7,
+      drag: 2.2, gravity: -1.8, fadePow: 2.2,
+    });
+  }
+
+  _burstRing(x, y, z) {
+    const r = this.rand;
+    const cA = this._pickColor();
+    const cB = this._pickColor();
+    // 取相机朝向附近的随机法线，构造环面基向量，让圆环斜对镜头
+    let fx = 0, fy = 0, fz = -1;
+    let rx = 1, ry = 0, rz = 0;
+    let ux = 0, uy = 1, uz = 0;
+    if (this.camera) {
+      this.camera.updateMatrixWorld();
+      const e = this.camera.matrixWorld.elements;
+      rx = e[0]; ry = e[1]; rz = e[2];
+      ux = e[4]; uy = e[5]; uz = e[6];
+      fx = -e[8]; fy = -e[9]; fz = -e[10];
+    }
+    let nx = fx + rx * (r() - 0.5) * 1.4 + ux * (r() - 0.5) * 1.4;
+    let ny = fy + ry * (r() - 0.5) * 1.4 + uy * (r() - 0.5) * 1.4;
+    let nz = fz + rz * (r() - 0.5) * 1.4 + uz * (r() - 0.5) * 1.4;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    let e1x = -nz, e1y = 0, e1z = nx;
+    let l1 = Math.hypot(e1x, e1y, e1z);
+    if (l1 < 0.15) {
+      e1x = 0; e1y = nz; e1z = -ny;
+      l1 = Math.hypot(e1x, e1y, e1z) || 1;
+    }
+    e1x /= l1; e1y /= l1; e1z /= l1;
+    const e2x = ny * e1z - nz * e1y;
+    const e2y = nz * e1x - nx * e1z;
+    const e2z = nx * e1y - ny * e1x;
+
+    const count = 280 + Math.floor(r() * 60);
+    const speed = 6.2 + r() * 1.4;
+    const rot = r() * TAU;
+    for (let i = 0; i < count; i++) {
+      const a = rot + (i / count) * TAU;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const dx = e1x * ca + e2x * sa;
+      const dy = e1y * ca + e2y * sa;
+      const dz = e1z * ca + e2z * sa;
+      const sp = speed * (0.94 + r() * 0.12);
+      const base = i % 4 === 0 ? cB : cA;
+      const color = [base[0] * 1.25, base[1] * 1.25, base[2] * 1.25];
+      this._spawn(x, y, z, dx * sp, dy * sp, dz * sp, color, 1.5 + r() * 0.6, 2.4 + r() * 1.4, 1.6, -2.0, 1.3);
+    }
+    // 环心小爆点
+    this._sphereBurst(x, y, z, {
+      count: 70, speed: 2.2, colors: [this.star, this.star, cB],
+      sizeMin: 2.0, sizeMax: 3.2, lifeMin: 1.0, lifeMax: 1.5, drag: 2.0, gravity: -2.2,
+    });
+  }
+
+  _burstGrand(x, y, z) {
+    const r = this.rand;
+    const cA = this._pickColor();
+    const cB = this._pickColor();
+    // 压轴大礼花：三层同爆
+    this._sphereBurst(x, y, z, {
+      count: 520 + Math.floor(r() * 80),
+      speed: 8.2 + r() * 2.0,
+      colors: [cA, cA, cA, cB, this.star],
+      sizeMin: 2.6, sizeMax: 4.8, lifeMin: 1.6, lifeMax: 2.6,
+    });
+    this._sphereBurst(x, y, z, {
+      count: 260,
+      speed: 3.8 + r() * 1.0,
+      colors: [cB, cB, this.star, this.star],
+      sizeMin: 2.6, sizeMax: 4.0, lifeMin: 1.4, lifeMax: 2.0, gravity: -2.4,
+    });
+    this._sphereBurst(x, y, z, {
+      count: 280,
+      speed: 2.2 + r() * 3.6,
+      colors: [this.star, this.star, this.palette[2]],
+      sizeMin: 1.4, sizeMax: 2.6, lifeMin: 2.0, lifeMax: 3.0,
+      drag: 2.0, gravity: -2.0, fadePow: 2.0,
+    });
+  }
+
+  _explode(x, y, z, style = 'peony') {
+    this.onExplode?.();
+    const r = this.rand;
+    // 爆心闪光
+    for (let k = 0; k < 8; k++) {
+      this._spawn(
+        x, y, z,
+        (r() - 0.5) * 1.8, (r() - 0.5) * 1.8, (r() - 0.5) * 1.8,
+        this.star, 0.32, 6 + r() * 4, 2.5, -0.5, 1.8
+      );
+    }
+    if (style === 'ring') this._burstRing(x, y, z);
+    else if (style === 'willow') this._burstWillow(x, y, z);
+    else if (style === 'double') this._burstDouble(x, y, z);
+    else if (style === 'crackle') this._burstCrackle(x, y, z);
+    else if (style === 'grand') this._burstGrand(x, y, z);
+    else this._burstPeony(x, y, z);
+  }
+
   update(dt, time) {
     this.time = time;
-
-    if (this.active && time >= this.nextLaunch) {
-      this._launchRocket();
-      this.nextLaunch = time + 0.38 + this.rand() * 0.65;
-    }
 
     // 火箭升空 + 拖尾
     for (let k = this.rockets.length - 1; k >= 0; k--) {
@@ -364,7 +524,7 @@ export class Fireworks {
         } else if (rk.type === 'text' && rk.sample) {
           this._explodeFormation(rk.tx, rk.ty, rk.tz, rk.sample, 2.2, 4.2, 1.7);
         } else {
-          this._explode(rk.tx, rk.ty, rk.tz);
+          this._explode(rk.tx, rk.ty, rk.tz, rk.style);
         }
         this.rockets.splice(k, 1);
       }

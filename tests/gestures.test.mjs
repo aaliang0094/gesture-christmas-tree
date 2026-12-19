@@ -143,7 +143,7 @@ test('describeGesture 根据是否已识别三指给出不同提示', () => {
 
   const two = computeFeatures(makeLandmarks({ fingers: [true, true, false, false] }));
   assert.match(describeGesture(two, { seqStage: 0 }), /先比三指/);
-  assert.match(describeGesture(two, { seqStage: 1 }), /发射烟花/);
+  assert.match(describeGesture(two, { seqStage: 1 }), /烟花秀/);
   assert.match(describeGesture(null, { seqStage: 1 }), /已就绪/);
 });
 

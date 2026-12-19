@@ -4,24 +4,21 @@ import { THEMES, THEME_ORDER } from '../config/themes.js';
  * 工具栏、主题色块与键盘快捷键
  */
 export class Toolbar {
-  constructor({ onMode, onTheme, onRotate, onFireworks, onShow, onMusic, onPhotos, onBlessing, onGesture, initialTheme }) {
+  constructor({ onMode, onTheme, onRotate, onShow, onMusic, onPhotos, onBlessing, onGesture, initialTheme }) {
     this.onMode = onMode;
     this.onGesture = onGesture;
     this.onBlessing = onBlessing;
     this.onShow = onShow;
     this.onTheme = onTheme;
     this.onRotate = onRotate;
-    this.onFireworks = onFireworks;
     this.onMusic = onMusic;
     this.onPhotos = onPhotos;
     this.musicOn = false;
     this.mode = 'tree';
     this.rotating = true;
     this.uiHidden = false;
-    this.fireworksState = 'idle';
 
     this.btnMode = document.getElementById('btn-mode');
-    this.btnFireworks = document.getElementById('btn-fireworks');
     this.btnFwShow = document.getElementById('btn-fwshow');
     this.btnGesture = document.getElementById('btn-gesture');
     this.btnMusic = document.getElementById('btn-music');
@@ -59,9 +56,6 @@ export class Toolbar {
   _bind() {
     this.btnMode.addEventListener('click', () => {
       this.onMode(this.mode === 'tree' ? 'scatter' : 'tree');
-    });
-    this.btnFireworks.addEventListener('click', () => {
-      this.onFireworks?.();
     });
     this.btnFwShow.addEventListener('click', () => {
       this.onShow?.();
@@ -119,22 +113,6 @@ export class Toolbar {
     this.mode = mode;
     this.btnMode.textContent = mode === 'tree' ? '星云散开' : '聚成圣诞树';
     this.btnMode.setAttribute('aria-pressed', String(mode === 'scatter'));
-  }
-
-  /** 烟花按钮状态：idle（放烟花）/ counting（倒计时中）/ playing（停止烟花） */
-  setFireworksState(state) {
-    this.fireworksState = state;
-    if (state === 'counting') {
-      this.btnFireworks.textContent = '取消倒计时';
-      this.btnFireworks.classList.remove('fireworks-on');
-    } else if (state === 'playing') {
-      this.btnFireworks.textContent = '停止烟花';
-      this.btnFireworks.classList.add('fireworks-on');
-    } else {
-      this.btnFireworks.textContent = '放烟花';
-      this.btnFireworks.classList.remove('fireworks-on');
-    }
-    this.btnFireworks.setAttribute('aria-pressed', String(state !== 'idle'));
   }
 
   /** 手势按钮状态：idle / loading / active */

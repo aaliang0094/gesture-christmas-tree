@@ -218,12 +218,12 @@ export class GestureStateMachine {
 export function describeGesture(features, machine) {
   const armed = Boolean(machine && machine.seqStage === 1);
   if (!features || !features.valid) {
-    return armed ? '已就绪 · 比出两指发射烟花' : '未检测到手掌';
+    return armed ? '已就绪 · 比出两指开启烟花秀' : '未检测到手掌';
   }
   if (features.pinch) return '捏合';
   if (features.fist) return '握拳 · 聚成圣诞树';
   if (features.open) return '张掌 · 星云散开';
   if (features.three) return armed ? '三指已就绪 · 现在比两指' : '三指 · 保持一下';
-  if (features.two) return armed ? '两指 · 发射烟花！' : '两指 · 需先比三指再比两指';
-  return armed ? '已就绪 · 比出两指发射烟花' : '已识别手掌';
+  if (features.two) return armed ? '两指 · 开启烟花秀！' : '两指 · 需先比三指再比两指';
+  return armed ? '已就绪 · 比出两指开启烟花秀' : '已识别手掌';
 }

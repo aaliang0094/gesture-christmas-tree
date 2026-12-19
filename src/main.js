@@ -186,10 +186,9 @@ function start() {
     toolbar.setTheme(id);
   };
 
-  // ---------- 烟花：点击 → 3 秒倒计时 → 循环燃放，再点停止 ----------
   const countdown = new Countdown(document.getElementById('countdown'), document.getElementById('countdown-num'));
 
-  // 烟花秀：照片与祝福文字依次绽放（3 秒倒计时后自动演出，可中途停止）
+  // ---------- 烟花秀：照片与祝福文字依次绽放（3 秒倒计时后自动演出，可中途停止） ----------
   let showState = 'idle';
   const show = new FireworksShow({
     fireworks,
@@ -201,32 +200,6 @@ function start() {
     },
   });
   engine.add({ update: (dt) => show.update(dt) });
-  const stopShow = () => {
-    if (showState === 'counting') countdown.cancel();
-    if (showState === 'playing') show.stop();
-    showState = 'idle';
-    toolbar.setShowState('idle');
-  };
-
-  const handleFireworks = () => {
-    if (showState !== 'idle') {
-      stopShow();
-      return;
-    }
-    if (toolbar.fireworksState === 'idle') {
-      toolbar.setFireworksState('counting');
-      countdown.start(3, () => {
-        fireworks.start();
-        toolbar.setFireworksState('playing');
-      });
-    } else if (toolbar.fireworksState === 'counting') {
-      countdown.cancel();
-      toolbar.setFireworksState('idle');
-    } else {
-      fireworks.stop();
-      toolbar.setFireworksState('idle');
-    }
-  };
 
   // ---------- 声音：首次交互解锁 AudioContext，音乐偏好写入 localStorage ----------
   const MUSIC_KEY = 'gesture-tree-music';
@@ -366,7 +339,7 @@ function start() {
       } else if (ev.type === 'pinch:end') {
         if (photoWall.focusedId) photoWall.unfocus();
       } else if (ev.type === 'fireworks') {
-        if (toolbar.fireworksState === 'idle') handleFireworks();
+        if (showState === 'idle') handleShow();
       } else if (ev.type === 'seq:three') {
         // 三指已识别：给一个轻提示音 + 准星变亮，告诉用户接下来比两指
         sound.playRipple();
@@ -476,14 +449,6 @@ function start() {
       show.stop();
       return;
     }
-    // 先停掉正在进行的循环放烟花
-    if (toolbar.fireworksState === 'counting') {
-      countdown.cancel();
-      toolbar.setFireworksState('idle');
-    } else if (toolbar.fireworksState === 'playing') {
-      fireworks.stop();
-      toolbar.setFireworksState('idle');
-    }
     if (photoWall.focusedId) photoWall.unfocus();
 
     showState = 'counting';
@@ -545,7 +510,6 @@ function start() {
     initialTheme: themeCurrent.id,
     onMode: setMode,
     onTheme: setTheme,
-    onFireworks: handleFireworks,
     onShow: handleShow,
     onMusic: handleMusic,
     onPhotos: () => photoPanel.toggle(),

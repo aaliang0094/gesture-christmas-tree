@@ -47,27 +47,66 @@ export class FireworksShow {
     const at = (time, fn) => events.push({ at: time, fn });
     const fw = this.fireworks;
 
-    // 开场烟花
-    at(0.05, () => fw.launch());
-    at(0.55, () => fw.launch());
-    at(1.05, () => fw.launch());
+    // 开场礼炮：九发不同花型在 1.5 秒内接连升空
+    const opening = [
+      [0.0, 'peony', 0],
+      [0.16, 'ring', -1],
+      [0.3, 'willow', 1],
+      [0.48, 'double', 0],
+      [0.64, 'crackle', -1],
+      [0.82, 'peony', 1],
+      [1.02, 'ring', 0],
+      [1.24, 'willow', -1],
+      [1.46, 'double', 1],
+    ];
+    for (const [t0, style, side] of opening) at(t0, () => fw.launch(style, side));
 
-    // 照片依次化作照片烟花
-    let t = 2.0;
+    // 照片依次化作照片烟花，左右两侧穿插普通烟花烘托
+    const sideStyles = ['ring', 'willow', 'peony', 'double', 'crackle'];
+    let sideIdx = 0;
+    let t = 2.7;
     for (const sample of photoSamples) {
-      at(t, () => fw.launchPhoto(sample));
+      const tp = t;
+      const s1 = sideStyles[sideIdx++ % sideStyles.length];
+      const s2 = sideStyles[sideIdx++ % sideStyles.length];
+      const s3 = sideStyles[sideIdx++ % sideStyles.length];
+      at(tp, () => fw.launchPhoto(sample));
+      at(tp - 0.45, () => fw.launch(s1, -1));
+      at(tp + 0.45, () => fw.launch(s2, 1));
+      at(tp + 1.45, () => fw.launch(s3, sideIdx % 2 ? -1 : 1));
       t += 2.75;
     }
 
-    // 祝福文字 finale + 收尾烟花
-    const finaleAt = t + 0.35;
+    // 祝福文字 finale：文字定格期间两侧持续绽放，随后全体齐放收尾
+    const finaleAt = Math.max(t, 3.4) + 0.3;
     if (textSample && textSample.count > 0) {
       at(finaleAt, () => fw.launchText(textSample));
     }
-    at(finaleAt + 0.15, () => fw.launch());
-    at(finaleAt + 0.7, () => fw.launch());
+    const holdBursts = [
+      [0.75, 'willow', -1],
+      [1.15, 'ring', 1],
+      [1.55, 'double', -1],
+      [1.95, 'crackle', 1],
+      [2.35, 'peony', -1],
+      [2.75, 'ring', 1],
+    ];
+    for (const [dt, style, side] of holdBursts) at(finaleAt + dt, () => fw.launch(style, side));
 
-    const endAt = finaleAt + 4.6;
+    // 收尾齐放：多花型左右成对密集升空，最后一发大礼花压轴
+    const volley = [
+      [3.05, 'double', 0],
+      [3.2, 'ring', -1],
+      [3.2, 'ring', 1],
+      [3.35, 'willow', -1],
+      [3.35, 'peony', 1],
+      [3.55, 'crackle', 0],
+      [3.7, 'peony', -1],
+      [3.7, 'peony', 1],
+      [3.9, 'grand', 0],
+    ];
+    for (const [dt, style, side] of volley) at(finaleAt + dt, () => fw.launch(style, side));
+
+    const endAt = finaleAt + 6.8;
     at(endAt, () => this.stop());
 
     events.sort((a, b) => a.at - b.at);

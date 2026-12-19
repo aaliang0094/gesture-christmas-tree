@@ -227,8 +227,8 @@ body::after {
 
 .restore {
   position: absolute;
-  right: 16px;
-  bottom: 18px;
+  left: clamp(16px, 2.4vw, 34px);
+  bottom: clamp(16px, 3.4vh, 30px);
   background: var(--panel);
   border: 1px solid var(--panel-border);
   backdrop-filter: blur(12px);
