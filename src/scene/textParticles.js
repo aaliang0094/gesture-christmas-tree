@@ -9,6 +9,7 @@ const WORLD_WIDTH = 8.8;
 const vertexShader = /* glsl */ `
   uniform float uTime;
   uniform float uProgress;
+  uniform float uOpacity;
   uniform float uPixelRatio;
   uniform float uSize;
   uniform vec3 uColorA;
@@ -41,7 +42,7 @@ const vertexShader = /* glsl */ `
 
     vec3 col = mix(uColorA, uColorB, step(0.5, aTint));
     vColor = col * (0.8 + 0.3 * twinkle);
-    vAlpha = t;
+    vAlpha = t * uOpacity;
   }
 `;
 
@@ -65,6 +66,7 @@ export class TextParticles {
     this.uniforms = {
       uTime: { value: 0 },
       uProgress: { value: 1 },
+      uOpacity: { value: 1 },
       uPixelRatio: { value: pixelRatio },
       uSize: { value: 66 },
       uColorA: { value: new THREE.Vector3(1.85, 1.6, 0.92) },
@@ -87,6 +89,7 @@ export class TextParticles {
     scene.add(this.points);
 
     this.progress = 1;
+    this.opacityTarget = 1;
     this.count = 0;
     this._measureCtx = document.createElement('canvas').getContext('2d');
     this._rand = mulberry32(20261225);
@@ -100,6 +103,11 @@ export class TextParticles {
 
   setPixelRatio(pr) {
     this.uniforms.uPixelRatio.value = pr;
+  }
+
+  /** 烟花秀期间淡化湖面上的常驻祝福文字 */
+  setDimmed(dimmed) {
+    this.opacityTarget = dimmed ? 0.12 : 1;
   }
 
   /** 重新生成粒子文字并播放汇聚动画 */
@@ -231,6 +239,10 @@ export class TextParticles {
 
   update(dt, time, camera) {
     this.uniforms.uTime.value = time;
+    const cur = this.uniforms.uOpacity.value;
+    if (Math.abs(cur - this.opacityTarget) > 0.005) {
+      this.uniforms.uOpacity.value = cur + (this.opacityTarget - cur) * Math.min(1, dt * 3.5);
+    }
     if (this.progress < 1) {
       this.progress = Math.min(1, this.progress + dt / 1.6);
       this.uniforms.uProgress.value = this.progress;

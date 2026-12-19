@@ -9,6 +9,7 @@ import { Bokeh } from './scene/bokeh.js';
 import { ShootingStars } from './scene/shootingStar.js';
 import { Fireworks } from './scene/fireworks.js';
 import { Ripples } from './scene/ripples.js';
+import { FireworksShow } from './scene/fireworksShow.js';
 import { Lake } from './scene/lake.js';
 import { PhotoWall } from './scene/photoWall.js';
 import { TextParticles } from './scene/textParticles.js';
@@ -83,6 +84,7 @@ function start() {
     onExplode: () => sound.playExplosion(),
   });
   const topStar = new TopStar(engine.scene);
+  fireworks.camera = engine.camera;
 
   // 点击画布 → 计算 3D 波纹起点（树上或地面）并触发水波荡漾
   const raycaster = new THREE.Raycaster();
@@ -182,7 +184,31 @@ function start() {
 
   // ---------- 烟花：点击 → 3 秒倒计时 → 循环燃放，再点停止 ----------
   const countdown = new Countdown(document.getElementById('countdown'), document.getElementById('countdown-num'));
+
+  // 烟花秀：照片与祝福文字依次绽放（3 秒倒计时后自动演出，可中途停止）
+  let showState = 'idle';
+  const show = new FireworksShow({
+    fireworks,
+    photoWall,
+    textParticles,
+    onStateChange: (s) => {
+      showState = s;
+      toolbar.setShowState(s);
+    },
+  });
+  engine.add({ update: (dt) => show.update(dt) });
+  const stopShow = () => {
+    if (showState === 'counting') countdown.cancel();
+    if (showState === 'playing') show.stop();
+    showState = 'idle';
+    toolbar.setShowState('idle');
+  };
+
   const handleFireworks = () => {
+    if (showState !== 'idle') {
+      stopShow();
+      return;
+    }
     if (toolbar.fireworksState === 'idle') {
       toolbar.setFireworksState('counting');
       countdown.start(3, () => {
@@ -435,6 +461,45 @@ function start() {
   };
   const blessingPanel = new BlessingPanel({ initial: blessing, onSave: saveAndApplyBlessing });
 
+  const handleShow = async () => {
+    if (showState === 'counting') {
+      countdown.cancel();
+      showState = 'idle';
+      toolbar.setShowState('idle');
+      return;
+    }
+    if (showState === 'playing') {
+      show.stop();
+      return;
+    }
+    // 先停掉正在进行的循环放烟花
+    if (toolbar.fireworksState === 'counting') {
+      countdown.cancel();
+      toolbar.setFireworksState('idle');
+    } else if (toolbar.fireworksState === 'playing') {
+      fireworks.stop();
+      toolbar.setFireworksState('idle');
+    }
+    if (photoWall.focusedId) photoWall.unfocus();
+
+    showState = 'counting';
+    toolbar.setShowState('counting');
+    // 倒计时期间并行准备素材（照片采样 + 祝福文字点阵）
+    const prepared = show.prepare(photoPanel.photos, blessing);
+    countdown.start(3, async () => {
+      if (showState !== 'counting') return;
+      try {
+        const { photoSamples, textSample } = await prepared;
+        if (showState !== 'counting') return;
+        show.start({ photoSamples, textSample });
+      } catch (err) {
+        console.warn('烟花秀启动失败：', err);
+        showState = 'idle';
+        toolbar.setShowState('idle');
+      }
+    });
+  };
+
   // 点击左上角标题直接编辑
   brandEl.title = '点击修改标题';
   let greetingBeforeEdit = '';
@@ -477,6 +542,7 @@ function start() {
     onMode: setMode,
     onTheme: setTheme,
     onFireworks: handleFireworks,
+    onShow: handleShow,
     onMusic: handleMusic,
     onPhotos: () => photoPanel.toggle(),
     onBlessing: () => blessingPanel.toggle(),
@@ -507,7 +573,7 @@ function start() {
 
   engine.start();
   // 暴露调试句柄，方便在控制台查看状态
-  window.__tree = { engine, tree, controls, ripples, lake, fireworks, countdown, toolbar, sound, photoWall, photoStore, photoPanel, textParticles, blessingPanel, gestureMachine, setMode, setTheme, qualityId };
+  window.__tree = { engine, tree, controls, ripples, lake, fireworks, show, countdown, toolbar, sound, photoWall, photoStore, photoPanel, textParticles, blessingPanel, gestureMachine, setMode, setTheme, qualityId };
 }
 
 try {

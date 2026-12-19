@@ -39,6 +39,7 @@ export class Fireworks {
   constructor(scene, { pixelRatio = 1, onLaunch, onExplode } = {}) {
     this.onLaunch = onLaunch || null;
     this.onExplode = onExplode || null;
+    this.camera = null;
     this.rand = mulberry32(8181);
     this.time = 0;
     this.active = false;
@@ -64,6 +65,8 @@ export class Fireworks {
     this.drag = new Float32Array(MAX);
     this.gravity = new Float32Array(MAX);
     this.fadePow = new Float32Array(MAX);
+    this.hold = new Float32Array(MAX);
+    this.outVel = new Float32Array(MAX * 3);
     this.cursor = 0;
 
     const geo = new THREE.BufferGeometry();
@@ -126,7 +129,7 @@ export class Fireworks {
     return i;
   }
 
-  _spawn(x, y, z, vx, vy, vz, color, life, size, drag, gravity, fadePow = 1.4) {
+  _spawn(x, y, z, vx, vy, vz, color, life, size, drag, gravity, fadePow = 1.4, hold = 0, outVel = null) {
     const i = this._alloc();
     const i3 = i * 3;
     this.positions[i3] = x;
@@ -146,6 +149,16 @@ export class Fireworks {
     this.drag[i] = drag;
     this.gravity[i] = gravity;
     this.fadePow[i] = fadePow;
+    this.hold[i] = hold;
+    if (outVel) {
+      this.outVel[i3] = outVel[0];
+      this.outVel[i3 + 1] = outVel[1];
+      this.outVel[i3 + 2] = outVel[2];
+    } else {
+      this.outVel[i3] = 0;
+      this.outVel[i3 + 1] = 0;
+      this.outVel[i3 + 2] = 0;
+    }
     this.colorAttr.needsUpdate = true;
   }
 
@@ -159,13 +172,49 @@ export class Fireworks {
     return this.star;
   }
 
-  _launchRocket() {
+  /** 单独发射一发普通烟花（供烟花秀编排使用） */
+  launch() {
+    this._launchRocket();
+  }
+
+  /** 发射一发「照片烟花」：升空后先聚成照片点阵，停留片刻再散开 */
+  launchPhoto(sample) {
+    if (!sample || sample.count < 1) {
+      this._launchRocket();
+      return;
+    }
+    this._launchRocket({ type: 'photo', sample });
+  }
+
+  /** 发射一发「祝福文字烟花」：升空后聚成祝福语，停留更久再散开 */
+  launchText(sample) {
+    if (!sample || sample.count < 1) {
+      this._launchRocket();
+      return;
+    }
+    this._launchRocket({ type: 'text', sample });
+  }
+
+  _launchRocket(payload = null) {
     const r = this.rand;
-    // 爆炸高度控制在画面可见天空范围内（约 y 8.5–13.5）
-    const tx = (r() - 0.5) * 22;
-    const tz = -6 + r() * 10;
-    const ty = 8.5 + r() * 5;
-    const dur = 0.7 + r() * 0.25;
+    const isFormation = Boolean(payload && payload.sample && payload.sample.count > 0);
+    let tx;
+    let ty;
+    let tz;
+    let dur;
+    if (isFormation) {
+      // 造型烟花：爆点在画面中央偏上的天空，保证完整入镜
+      tx = (r() - 0.5) * 5.5;
+      tz = -1.0 + r() * 2.5;
+      ty = payload.type === 'text' ? 10.4 + r() * 0.3 : 9.5 + r() * 0.4;
+      dur = 0.85 + r() * 0.15;
+    } else {
+      // 爆炸高度控制在画面可见天空范围内（约 y 8.5–13.5）
+      tx = (r() - 0.5) * 22;
+      tz = -6 + r() * 10;
+      ty = 8.5 + r() * 5;
+      dur = 0.7 + r() * 0.25;
+    }
     this.onLaunch?.();
     this.rockets.push({
       x: tx * 0.3,
@@ -177,7 +226,63 @@ export class Fireworks {
       t: 0,
       dur,
       trailColor: this.palette[2],
+      type: isFormation ? payload.type : 'ambient',
+      sample: isFormation ? payload.sample : null,
     });
+  }
+
+  /**
+   * 造型爆炸：粒子先排列成采样图案（照片/文字），停留 hold 秒后向外爆散下坠
+   */
+  _explodeFormation(x, y, z, sample, hold, scatter) {
+    this.onExplode?.();
+    const r = this.rand;
+    for (let k = 0; k < 8; k++) {
+      this._spawn(
+        x, y, z,
+        (r() - 0.5) * 2.2, (r() - 0.5) * 2.2, (r() - 0.5) * 1.5,
+        this.star, 0.35, 5 + r() * 3, 2.4, -0.4, 1.8
+      );
+    }
+    const S = Math.min(4.2 / Math.max(0.05, sample.halfW), 2.2 / Math.max(0.05, sample.halfH));
+
+    // 图案平面始终面向当前相机（取相机世界矩阵的右/上/前方向），避免相机转到侧面时变成一条线
+    let rx = 1, ry = 0, rz = 0;
+    let ux = 0, uy = 1, uz = 0;
+    let fx = 0, fy = 0, fz = 1;
+    if (this.camera) {
+      this.camera.updateMatrixWorld();
+      const e = this.camera.matrixWorld.elements;
+      rx = e[0]; ry = e[1]; rz = e[2];
+      ux = e[4]; uy = e[5]; uz = e[6];
+      fx = -e[8]; fy = -e[9]; fz = -e[10];
+    }
+
+    for (let i = 0; i < sample.count; i++) {
+      const px = sample.points[i * 2] * S;
+      const py = sample.points[i * 2 + 1] * S;
+      const len = Math.hypot(px, py) || 1;
+      const sp = scatter * (0.4 + 0.6 * r());
+      const ox = px / len;
+      const oy = py / len;
+      const outVel = [
+        (rx * ox + ux * oy) * sp + (r() - 0.5) * 1.2,
+        (ry * ox + uy * oy) * sp + 0.5 + (r() - 0.5) * 1.0,
+        (rz * ox + uz * oy) * sp + (r() - 0.5) * 2.2,
+      ];
+      const color = [sample.colors[i * 3], sample.colors[i * 3 + 1], sample.colors[i * 3 + 2]];
+      const life = hold + 1.55 + r() * 0.5;
+      this._spawn(
+        x + rx * px + ux * py,
+        y + ry * px + uy * py,
+        z + rz * px + uz * py,
+        0, 0, 0,
+        color, life, 2.3 + r() * 1.2,
+        0, 0, 0.9,
+        hold + r() * 0.12,
+        outVel
+      );
+    }
   }
 
   _explode(x, y, z) {
@@ -248,7 +353,13 @@ export class Fireworks {
       this._spawn(x, y, z, 0, 0, 0, this.star, 0.06, 2.6, 0, 0, 1);
 
       if (p >= 1) {
-        this._explode(rk.tx, rk.ty, rk.tz);
+        if (rk.type === 'photo' && rk.sample) {
+          this._explodeFormation(rk.tx, rk.ty, rk.tz, rk.sample, 1.0, 4.8);
+        } else if (rk.type === 'text' && rk.sample) {
+          this._explodeFormation(rk.tx, rk.ty, rk.tz, rk.sample, 2.1, 4.2);
+        } else {
+          this._explode(rk.tx, rk.ty, rk.tz);
+        }
         this.rockets.splice(k, 1);
       }
     }
@@ -264,6 +375,20 @@ export class Fireworks {
         this.alphas[i] = 0;
         this.sizes[i] = 0;
         continue;
+      }
+      // 造型烟花：先定格成图案（轻微闪烁），停留结束后才获得爆散速度
+      if (this.hold[i] > 0) {
+        this.hold[i] -= dt;
+        if (this.hold[i] > 0) {
+          this.alphas[i] = 0.95;
+          this.sizes[i] = this.baseSize[i] * (0.85 + 0.15 * Math.sin(this.time * 8 + i * 1.7));
+          continue;
+        }
+        this.vel[i3] = this.outVel[i3];
+        this.vel[i3 + 1] = this.outVel[i3 + 1];
+        this.vel[i3 + 2] = this.outVel[i3 + 2];
+        this.drag[i] = 1.15;
+        this.gravity[i] = -2.6;
       }
       const f = Math.exp(-this.drag[i] * dt);
       this.vel[i3] *= f;

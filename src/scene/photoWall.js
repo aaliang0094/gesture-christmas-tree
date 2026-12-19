@@ -73,6 +73,7 @@ export class PhotoWall {
     this.order = [];
     this.mode = 'tree';
     this.focusedId = null;
+    this.dimmed = false;
 
     this._focusPos = new THREE.Vector3();
     this._forward = new THREE.Vector3();
@@ -154,9 +155,15 @@ export class PhotoWall {
     this.focusedId = null;
   }
 
+  /** 烟花秀期间暂时隐藏墙上的照片，避免干扰天空中的照片烟花 */
+  setDimmed(dimmed) {
+    this.dimmed = Boolean(dimmed);
+    if (this.dimmed) this.focusedId = null;
+  }
+
   /** 射线拾取：返回命中的照片 id（聚焦状态下不拾取） */
   pick(raycaster) {
-    if (this.focusedId || this.order.length === 0) return null;
+    if (this.focusedId || this.dimmed || this.order.length === 0) return null;
     const meshes = this.order.map((id) => this.items.get(id).mesh);
     const hits = raycaster.intersectObjects(meshes, false);
     return hits[0]?.object?.userData?.photoId ?? null;
@@ -188,7 +195,7 @@ export class PhotoWall {
     for (const id of this.order) {
       const entry = this.items.get(id);
       const focused = this.focusedId === id;
-      const dimmed = this.focusedId !== null && !focused;
+      const faded = this.focusedId !== null && !focused;
 
       if (focused) {
         this._target.copy(this._focusPos);
@@ -197,8 +204,8 @@ export class PhotoWall {
         this._target.set(s.x, s.y, s.z);
       }
 
-      const targetScale = focused ? 2.6 : dimmed ? 0.8 : 1;
-      const targetOpacity = focused ? 1 : dimmed ? 0.12 : 1;
+      const targetScale = focused ? 2.6 : faded ? 0.8 : 1;
+      const targetOpacity = focused ? 1 : faded ? 0.12 : this.dimmed ? 0 : 1;
 
       entry.cur.lerp(this._target, k);
       entry.curScale += (targetScale - entry.curScale) * k;

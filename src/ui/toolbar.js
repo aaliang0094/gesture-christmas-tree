@@ -4,10 +4,11 @@ import { THEMES, THEME_ORDER } from '../config/themes.js';
  * 工具栏、主题色块与键盘快捷键
  */
 export class Toolbar {
-  constructor({ onMode, onTheme, onRotate, onFireworks, onMusic, onPhotos, onBlessing, onGesture, initialTheme }) {
+  constructor({ onMode, onTheme, onRotate, onFireworks, onShow, onMusic, onPhotos, onBlessing, onGesture, initialTheme }) {
     this.onMode = onMode;
     this.onGesture = onGesture;
     this.onBlessing = onBlessing;
+    this.onShow = onShow;
     this.onTheme = onTheme;
     this.onRotate = onRotate;
     this.onFireworks = onFireworks;
@@ -21,6 +22,7 @@ export class Toolbar {
 
     this.btnMode = document.getElementById('btn-mode');
     this.btnFireworks = document.getElementById('btn-fireworks');
+    this.btnFwShow = document.getElementById('btn-fwshow');
     this.btnGesture = document.getElementById('btn-gesture');
     this.btnMusic = document.getElementById('btn-music');
     this.btnPhotos = document.getElementById('btn-photos');
@@ -61,6 +63,9 @@ export class Toolbar {
     this.btnFireworks.addEventListener('click', () => {
       this.onFireworks?.();
     });
+    this.btnFwShow.addEventListener('click', () => {
+      this.onShow?.();
+    });
     this.btnGesture.addEventListener('click', () => {
       this.onGesture?.();
     });
@@ -98,6 +103,8 @@ export class Toolbar {
         this.onPhotos?.();
       } else if (k === 'b') {
         this.onBlessing?.();
+      } else if (k === 'f') {
+        this.onShow?.();
       } else if (k === 'escape' && this.uiHidden) {
         this.setUIHidden(false);
       } else if (k >= '1' && k <= '9') {
@@ -135,6 +142,14 @@ export class Toolbar {
     this.btnGesture.classList.toggle('fireworks-on', state === 'active');
     this.btnGesture.textContent = state === 'active' ? '手势 开' : state === 'loading' ? '手势…' : '手势';
     this.btnGesture.setAttribute('aria-pressed', String(state === 'active'));
+  }
+
+  /** 烟花秀按钮状态：idle / counting / playing */
+  setShowState(state) {
+    this.btnFwShow.classList.toggle('fireworks-on', state === 'playing');
+    this.btnFwShow.textContent =
+      state === 'playing' ? '停止烟花秀' : state === 'counting' ? '取消烟花秀' : '烟花秀';
+    this.btnFwShow.setAttribute('aria-pressed', String(state !== 'idle'));
   }
 
   setMusic(on) {
