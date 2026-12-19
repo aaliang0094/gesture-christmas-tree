@@ -4,12 +4,13 @@ import { THEMES, THEME_ORDER } from '../config/themes.js';
  * 工具栏、主题色块与键盘快捷键
  */
 export class Toolbar {
-  constructor({ onMode, onTheme, onRotate, onFireworks, onMusic, initialTheme }) {
+  constructor({ onMode, onTheme, onRotate, onFireworks, onMusic, onPhotos, initialTheme }) {
     this.onMode = onMode;
     this.onTheme = onTheme;
     this.onRotate = onRotate;
     this.onFireworks = onFireworks;
     this.onMusic = onMusic;
+    this.onPhotos = onPhotos;
     this.musicOn = false;
     this.mode = 'tree';
     this.rotating = true;
@@ -19,6 +20,7 @@ export class Toolbar {
     this.btnMode = document.getElementById('btn-mode');
     this.btnFireworks = document.getElementById('btn-fireworks');
     this.btnMusic = document.getElementById('btn-music');
+    this.btnPhotos = document.getElementById('btn-photos');
     this.btnRotate = document.getElementById('btn-rotate');
     this.btnHide = document.getElementById('btn-hide');
     this.btnShow = document.getElementById('btn-show');
@@ -58,6 +60,9 @@ export class Toolbar {
     this.btnMusic.addEventListener('click', () => {
       this.onMusic?.();
     });
+    this.btnPhotos.addEventListener('click', () => {
+      this.onPhotos?.();
+    });
     this.btnRotate.addEventListener('click', () => {
       this.setRotate(!this.rotating);
     });
@@ -79,6 +84,8 @@ export class Toolbar {
         this.setUIHidden(!this.uiHidden);
       } else if (k === 'm') {
         this.onMusic?.();
+      } else if (k === 'p') {
+        this.onPhotos?.();
       } else if (k === 'escape' && this.uiHidden) {
         this.setUIHidden(false);
       } else if (k >= '1' && k <= '9') {

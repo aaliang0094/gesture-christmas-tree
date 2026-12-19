@@ -20,6 +20,25 @@
       <span id="countdown-num">3</span>
     </div>
 
+    <div id="photo-modal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="photo-modal-title">
+      <div class="photo-panel">
+        <header class="photo-panel-head">
+          <h2 id="photo-modal-title">我的照片</h2>
+          <span id="photo-count" class="photo-count">0 / 30</span>
+          <button id="photo-close" class="photo-close" type="button" aria-label="关闭照片面板">×</button>
+        </header>
+        <div id="photo-grid" class="photo-grid"></div>
+        <p id="photo-empty" class="photo-empty">还没有照片，点「上传照片」挑几张挂到树上吧</p>
+        <footer class="photo-panel-foot">
+          <input id="photo-input" type="file" accept="image/*" multiple hidden />
+          <button id="photo-upload" class="tool-btn primary" type="button">上传照片</button>
+          <button id="photo-clear" class="tool-btn" type="button">清空</button>
+        </footer>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+
     <div id="ui">
       <header class="topbar">
         <p class="eyebrow">Gesture Christmas Tree</p>
@@ -38,6 +57,9 @@
         </button>
         <button id="btn-music" class="tool-btn" type="button" title="播放/停止背景音乐 (M)" aria-pressed="false">
           音乐
+        </button>
+        <button id="btn-photos" class="tool-btn" type="button" title="上传和管理我的照片 (P)">
+          照片
         </button>
         <div class="divider" aria-hidden="true"></div>
         <div id="theme-group" class="theme-group" role="group" aria-label="主题配色"></div>

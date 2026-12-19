@@ -10,12 +10,15 @@ import { ShootingStars } from './scene/shootingStar.js';
 import { Fireworks } from './scene/fireworks.js';
 import { Ripples } from './scene/ripples.js';
 import { Lake } from './scene/lake.js';
+import { PhotoWall } from './scene/photoWall.js';
 import { TopStar } from './scene/star.js';
 import { PointerControls } from './interaction/pointerControls.js';
 import { pickRippleOrigin } from './interaction/rippleMath.js';
 import { Toolbar } from './ui/toolbar.js';
 import { Countdown } from './ui/countdown.js';
 import { SoundEngine } from './audio/soundEngine.js';
+import { PhotoStore } from './storage/photoStore.js';
+import { PhotoPanel } from './ui/photoPanel.js';
 import { THEMES, THEME_ORDER, mixTheme } from './config/themes.js';
 import { TREE, QUALITY_PRESETS, pickInitialQuality } from './config/constants.js';
 
@@ -68,6 +71,7 @@ function start() {
   const snow = new Snow(engine.scene, { count: preset.snowCount, pixelRatio: engine.pixelRatio });
   const sound = new SoundEngine();
   const shootingStars = new ShootingStars(engine.scene);
+  const photoWall = new PhotoWall(engine.scene, { maxPhotos: 30 });
   const fireworks = new Fireworks(engine.scene, {
     pixelRatio: engine.pixelRatio,
     onLaunch: () => sound.playLaunch(),
@@ -82,6 +86,19 @@ function start() {
     const rect = canvas.getBoundingClientRect();
     ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, engine.camera);
+
+    // 已聚焦照片时：再点任意处先退出聚焦
+    if (photoWall.focusedId) {
+      photoWall.unfocus();
+      return;
+    }
+    // 点中照片 → 聚焦放大；否则触发水波
+    const photoId = photoWall.pick(raycaster);
+    if (photoId) {
+      photoWall.focus(photoId);
+      return;
+    }
+
     const origin = pickRippleOrigin(raycaster.ray.origin, raycaster.ray.direction);
     ripples.spawn(origin, 1);
     sound.playRipple();
@@ -100,6 +117,7 @@ function start() {
   engine.add(shootingStars);
   engine.add(fireworks);
   engine.add(topStar);
+  engine.add({ update: (dt, time) => photoWall.update(dt, time, engine.camera) });
   engine.add(controls);
 
   // ---------- 主题状态与平滑过渡 ----------
@@ -143,6 +161,7 @@ function start() {
     mode = next;
     tree.setMorphTarget(next === 'scatter' ? 1 : 0);
     topStar.setMorphTarget(next === 'scatter' ? 1 : 0);
+    photoWall.setMode(next);
     toolbar.setMode(next);
   };
   const setTheme = (id) => {
@@ -219,12 +238,33 @@ function start() {
   window.addEventListener('pointerdown', onFirstGesture);
   window.addEventListener('keydown', onFirstGesture);
 
+  // ---------- 照片：本地压缩 + IndexedDB 存储 + 挂饰 ----------
+  const photoStore = new PhotoStore();
+  const photoPanel = new PhotoPanel({ photoWall, photoStore, maxPhotos: 30 });
+  photoStore
+    .init()
+    .then(() => photoStore.getAll())
+    .then((items) => {
+      photoWall.setPhotos(items);
+      photoPanel.setPhotos(items);
+    })
+    .catch((err) => console.warn('读取本地照片失败：', err));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const tag = document.activeElement?.tagName;
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || document.activeElement?.isContentEditable) return;
+    if (photoPanel.isOpen) return;
+    if (photoWall.focusedId) photoWall.unfocus();
+  });
+
   const toolbar = new Toolbar({
     initialTheme: themeCurrent.id,
     onMode: setMode,
     onTheme: setTheme,
     onFireworks: handleFireworks,
     onMusic: handleMusic,
+    onPhotos: () => photoPanel.toggle(),
     onRotate: (on) => {
       controls.autoRotate = on;
     },
@@ -250,7 +290,7 @@ function start() {
 
   engine.start();
   // 暴露调试句柄，方便在控制台查看状态
-  window.__tree = { engine, tree, controls, ripples, lake, fireworks, countdown, toolbar, sound, setMode, setTheme, qualityId };
+  window.__tree = { engine, tree, controls, ripples, lake, fireworks, countdown, toolbar, sound, photoWall, photoStore, photoPanel, setMode, setTheme, qualityId };
 }
 
 try {
