@@ -172,7 +172,15 @@ function start() {
     }
   })();
   let musicOn = false;
+  // 仅本次打开页面的首次交互才自动恢复上次开启的音乐；用户手动操作后立即失效
+  let autoStartPending = savedMusic;
+  const stopFirstGestureWatch = () => {
+    window.removeEventListener('pointerdown', onFirstGesture);
+    window.removeEventListener('keydown', onFirstGesture);
+  };
   const handleMusic = () => {
+    autoStartPending = false;
+    stopFirstGestureWatch();
     sound.unlock();
     musicOn = sound.toggleMusic();
     toolbar.setMusic(musicOn);
@@ -182,14 +190,23 @@ function start() {
       /* 忽略隐私模式下的存储失败 */
     }
   };
-  const onFirstGesture = () => {
+  function onFirstGesture(e) {
     sound.unlock();
-    if (savedMusic && !musicOn && !sound.musicOn) {
+    if (!autoStartPending) return;
+    // 首次交互就是点击音乐按钮时，交给按钮自己处理，避免刚自动开启又被切成关闭
+    if (e.target instanceof Element && e.target.closest('#btn-music')) {
+      autoStartPending = false;
+      stopFirstGestureWatch();
+      return;
+    }
+    autoStartPending = false;
+    stopFirstGestureWatch();
+    if (!musicOn && !sound.musicOn) {
       sound.startMusic();
       musicOn = true;
       toolbar.setMusic(true);
     }
-  };
+  }
   window.addEventListener('pointerdown', onFirstGesture);
   window.addEventListener('keydown', onFirstGesture);
 
