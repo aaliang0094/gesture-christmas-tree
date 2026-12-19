@@ -9,6 +9,7 @@ import { Bokeh } from './scene/bokeh.js';
 import { ShootingStars } from './scene/shootingStar.js';
 import { Fireworks } from './scene/fireworks.js';
 import { Ripples } from './scene/ripples.js';
+import { Lake } from './scene/lake.js';
 import { TopStar } from './scene/star.js';
 import { PointerControls } from './interaction/pointerControls.js';
 import { pickRippleOrigin } from './interaction/rippleMath.js';
@@ -45,6 +46,12 @@ function start() {
   engine.setQuality(preset);
 
   const ripples = new Ripples(engine.scene);
+  const lake = new Lake(engine.scene, {
+    width: engine.width,
+    height: engine.height,
+    pixelRatio: engine.pixelRatio,
+    rippleUniforms: ripples.uniforms,
+  });
   const backdrop = new Backdrop(engine.scene, { starCount: preset.starCount, pixelRatio: engine.pixelRatio });
   const dust = new Dust(engine.scene, {
     count: Math.round(preset.dustCount * (mobile ? 0.6 : 1)),
@@ -84,6 +91,7 @@ function start() {
   controls.setAspect(engine.aspect);
 
   engine.add(ripples);
+  engine.add(lake);
   engine.add(backdrop);
   engine.add(dust);
   engine.add(bokeh);
@@ -110,6 +118,7 @@ function start() {
     snow.setColor(theme.snow);
     shootingStars.setColors(theme);
     ripples.setColor(theme.star);
+    lake.setTheme(theme);
     fireworks.setPalette(theme.palette, theme.star);
     const root = document.documentElement.style;
     root.setProperty('--accent', theme.accent);
@@ -229,6 +238,7 @@ function start() {
     bokeh.setPixelRatio(engine.pixelRatio);
     backdrop.setPixelRatio(engine.pixelRatio);
     fireworks.setPixelRatio(engine.pixelRatio);
+    lake.resize(engine.width, engine.height, engine.pixelRatio);
     controls.setAspect(engine.aspect);
   });
 
@@ -240,7 +250,7 @@ function start() {
 
   engine.start();
   // 暴露调试句柄，方便在控制台查看状态
-  window.__tree = { engine, tree, controls, ripples, fireworks, countdown, toolbar, sound, setMode, setTheme, qualityId };
+  window.__tree = { engine, tree, controls, ripples, lake, fireworks, countdown, toolbar, sound, setMode, setTheme, qualityId };
 }
 
 try {
