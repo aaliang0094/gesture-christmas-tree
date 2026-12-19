@@ -641,7 +641,7 @@ function start() {
   };
   window.addEventListener('resize', syncSizes);
 
-  // ---------- 短视频：切到 9:16 竖屏舞台，录制整场烟花秀（含音乐/音效）并自动下载 ----------
+  // ---------- 录制视频：切到 9:16 竖屏舞台，录制整场烟花秀（含音乐/音效）并自动下载 ----------
   const videoHud = document.getElementById('video-hud');
   const videoTimer = document.getElementById('video-timer');
   const videoState = document.getElementById('video-state');
@@ -690,7 +690,7 @@ function start() {
           .replace(/[\\/:*?"<>|\s]+/g, '-')
           .slice(0, 24) || 'christmas-tree';
       saveBlob(result.blob, `${base}-${stamp}.${result.extension}`);
-      photoPanel.toast(`短视频已生成（${formatDuration(elapsed)}），开始下载`);
+      photoPanel.toast(`视频已生成（${formatDuration(elapsed)}），开始下载`);
     } else {
       photoPanel.toast('视频生成失败，请重试');
     }
@@ -769,7 +769,7 @@ function start() {
         if (videoSession !== session) return;
         show.start({ photoSamples, textSample });
       } catch (err) {
-        console.warn('短视频烟花秀启动失败：', err);
+        console.warn('视频录制烟花秀启动失败：', err);
         finishVideo();
       }
     }, VIDEO_PRE_ROLL * 1000);

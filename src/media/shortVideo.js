@@ -1,5 +1,5 @@
 /**
- * 竖屏短视频录制：用 canvas.captureStream + MediaRecorder 把 9:16 画面
+ * 竖屏视频录制：用 canvas.captureStream + MediaRecorder 把 9:16 画面
  * （连同 Web Audio 的音乐/音效）录制成可下载的视频文件。
  */
 
