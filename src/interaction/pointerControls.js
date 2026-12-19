@@ -6,10 +6,12 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
  * 鼠标 / 触屏视角控制：拖拽旋转、滚轮缩放、双指捏合缩放、双击复位
  */
 export class PointerControls {
-  constructor(canvas, camera, { target = new THREE.Vector3(0, 5.6, 0) } = {}) {
+  constructor(canvas, camera, { target = new THREE.Vector3(0, 5.6, 0), onClick } = {}) {
     this.canvas = canvas;
     this.camera = camera;
     this.target = target;
+    this.onClick = onClick || null;
+    this.downInfo = null;
 
     this.baseDistance = 18.5;
     this.minDistance = 8;
@@ -38,6 +40,11 @@ export class PointerControls {
       c.setPointerCapture?.(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.dragging = true;
+      if (this.pointers.size === 1) {
+        this.downInfo = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      } else if (this.downInfo) {
+        this.downInfo.moved = true;
+      }
       if (this.pointers.size === 2) this.lastPinch = this._pinchDistance();
     };
     this._onMove = (e) => {
@@ -46,6 +53,13 @@ export class PointerControls {
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (
+        this.downInfo &&
+        e.pointerId === this.downInfo.id &&
+        Math.hypot(e.clientX - this.downInfo.x, e.clientY - this.downInfo.y) > 6
+      ) {
+        this.downInfo.moved = true;
+      }
 
       if (this.pointers.size === 1) {
         this.targetYaw -= dx * 0.0055;
@@ -59,6 +73,13 @@ export class PointerControls {
       }
     };
     this._onUp = (e) => {
+      // 按下到抬起位移很小且时间很短 → 视为点击（触发波纹）
+      if (this.downInfo && e.pointerId === this.downInfo.id) {
+        const isClick =
+          e.type === 'pointerup' && !this.downInfo.moved && performance.now() - this.downInfo.t < 400;
+        this.downInfo = null;
+        if (isClick) this.onClick?.(e.clientX, e.clientY);
+      }
       this.pointers.delete(e.pointerId);
       if (this.pointers.size < 2) this.lastPinch = 0;
       if (this.pointers.size === 0) this.dragging = false;

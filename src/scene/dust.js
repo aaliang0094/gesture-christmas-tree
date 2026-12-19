@@ -10,6 +10,8 @@ const vertexShader = /* glsl */ `
   uniform vec3 uColor2;
   uniform vec3 uColor3;
   uniform vec3 uColor4;
+  uniform vec3 uRippleOrigins[4];
+  uniform vec4 uRippleInfo[4];
 
   attribute float aTint;
   attribute float aSize;
@@ -28,18 +30,32 @@ const vertexShader = /* glsl */ `
     p.xz = mat2(ca, -sa, sa, ca) * p.xz;
     p.y += sin(uTime * 0.6 + aPhase * 6.2831) * 0.12;
 
+    // 点击波纹：沿地面向外扩散的水波，经过时星尘被抬起并短暂变亮
+    float rippleWave = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float strength = uRippleInfo[i].y;
+      if (strength > 0.0) {
+        float age = uRippleInfo[i].x;
+        float dist = distance(p.xz, uRippleOrigins[i].xz);
+        float delta = dist - age * 9.0;
+        float env = exp(-delta * delta * 0.28) * exp(-age * 0.85) * strength;
+        rippleWave += sin(delta * 1.7 + 0.6) * env;
+      }
+    }
+    p.y += rippleWave * 1.3;
+
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
 
     float twinkle = 0.6 + 0.4 * sin(uTime * (1.2 + aPhase * 1.4) + aPhase * 6.2831);
-    gl_PointSize = uSize * aSize * uPixelRatio * (0.7 + 0.5 * twinkle) / max(0.1, -mv.z);
+    gl_PointSize = uSize * aSize * uPixelRatio * (0.7 + 0.5 * twinkle) * (1.0 + abs(rippleWave) * 0.9) / max(0.1, -mv.z);
 
     vec3 col = mix(uColor0, uColor1, step(0.5, aTint));
     col = mix(col, uColor2, step(1.5, aTint));
     col = mix(col, uColor3, step(2.5, aTint));
     col = mix(col, uColor4, step(3.5, aTint));
 
-    vColor = col * (0.55 + 0.45 * twinkle);
+    vColor = col * (0.55 + 0.45 * twinkle) * (1.0 + abs(rippleWave) * 2.2);
     vAlpha = 0.85;
   }
 `;
@@ -60,7 +76,7 @@ const fragmentShader = /* glsl */ `
  * 银河星尘：铺满地面并向远处延伸的细碎粒子海，少量漂浮在低空
  */
 export class Dust {
-  constructor(scene, { count = 2600, pixelRatio = 1 } = {}) {
+  constructor(scene, { count = 2600, pixelRatio = 1, rippleUniforms } = {}) {
     const rand = mulberry32(9090);
     const positions = new Float32Array(count * 3);
     const tint = new Float32Array(count);
@@ -134,6 +150,8 @@ export class Dust {
       uColor2: { value: new THREE.Vector3(1, 1, 1) },
       uColor3: { value: new THREE.Vector3(1, 1, 1) },
       uColor4: { value: new THREE.Vector3(1, 1, 1) },
+      uRippleOrigins: rippleUniforms?.uRippleOrigins ?? { value: [] },
+      uRippleInfo: rippleUniforms?.uRippleInfo ?? { value: [] },
     };
 
     this.points = new THREE.Points(

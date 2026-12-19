@@ -11,6 +11,8 @@ const vertexShader = /* glsl */ `
   uniform vec3 uColor2;
   uniform vec3 uColor3;
   uniform vec3 uColor4;
+  uniform vec3 uRippleOrigins[4];
+  uniform vec4 uRippleInfo[4];
 
   attribute vec3 aScatter;
   attribute float aTint;
@@ -35,18 +37,36 @@ const vertexShader = /* glsl */ `
     p.xz = mat2(ca, -sa, sa, ca) * p.xz;
     p.y += arc * (aDelay - 0.5) * 2.4;
 
+    // 点击波纹：以点击点为圆心向外扩散的球面波，粒子被推离并短暂变亮
+    vec3 rippleOffset = vec3(0.0);
+    float rippleGlow = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float strength = uRippleInfo[i].y;
+      if (strength > 0.0) {
+        float age = uRippleInfo[i].x;
+        vec3 toP = p - uRippleOrigins[i];
+        float dist = length(toP);
+        float delta = dist - age * 9.0;
+        float env = exp(-delta * delta * 0.28) * exp(-age * 0.85) * strength;
+        float wave = sin(delta * 1.7 + 0.6) * env;
+        rippleOffset += normalize(toP + vec3(0.0001)) * wave * 0.9;
+        rippleGlow += abs(wave);
+      }
+    }
+    p += rippleOffset;
+
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
 
     float twinkle = 0.72 + 0.28 * sin(uTime * 2.2 + aPhase * 6.2831);
-    gl_PointSize = uSize * aSize * uPixelRatio * twinkle / max(0.1, -mv.z);
+    gl_PointSize = uSize * aSize * uPixelRatio * twinkle * (1.0 + rippleGlow * 0.55) / max(0.1, -mv.z);
 
     vec3 col = mix(uColor0, uColor1, step(0.5, aTint));
     col = mix(col, uColor2, step(1.5, aTint));
     col = mix(col, uColor3, step(2.5, aTint));
     col = mix(col, uColor4, step(3.5, aTint));
 
-    vColor = col * (0.78 + 0.28 * twinkle);
+    vColor = col * (0.78 + 0.28 * twinkle) * (1.0 + rippleGlow * 1.6);
     vAlpha = mix(1.0, 0.92, m);
   }
 `;
@@ -68,7 +88,7 @@ const fragmentShader = /* glsl */ `
  * 粒子圣诞树：树形态 ↔ 星云形态平滑过渡，颜色随主题插值
  */
 export class Tree {
-  constructor(scene, { count, tree = { height: 10, radius: 3.2, baseY: 0.6, turns: 5 }, pixelRatio = 1 }) {
+  constructor(scene, { count, tree = { height: 10, radius: 3.2, baseY: 0.6, turns: 5 }, pixelRatio = 1, rippleUniforms }) {
     const layout = generateTreeLayout(count, tree);
 
     this.geometry = new THREE.BufferGeometry();
@@ -91,6 +111,8 @@ export class Tree {
       uColor2: { value: new THREE.Vector3(1, 1, 1) },
       uColor3: { value: new THREE.Vector3(1, 1, 1) },
       uColor4: { value: new THREE.Vector3(1, 1, 1) },
+      uRippleOrigins: rippleUniforms?.uRippleOrigins ?? { value: [] },
+      uRippleInfo: rippleUniforms?.uRippleInfo ?? { value: [] },
     };
 
     this.material = new THREE.ShaderMaterial({

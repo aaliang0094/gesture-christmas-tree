@@ -1,4 +1,5 @@
 import './style.css';
+import * as THREE from 'three';
 import { Engine } from './core/engine.js';
 import { Backdrop } from './scene/backdrop.js';
 import { Tree } from './scene/tree.js';
@@ -6,8 +7,10 @@ import { Snow } from './scene/snow.js';
 import { Dust } from './scene/dust.js';
 import { Bokeh } from './scene/bokeh.js';
 import { ShootingStars } from './scene/shootingStar.js';
+import { Ripples } from './scene/ripples.js';
 import { TopStar } from './scene/star.js';
 import { PointerControls } from './interaction/pointerControls.js';
+import { pickRippleOrigin } from './interaction/rippleMath.js';
 import { Toolbar } from './ui/toolbar.js';
 import { THEMES, THEME_ORDER, mixTheme } from './config/themes.js';
 import { TREE, QUALITY_PRESETS, pickInitialQuality } from './config/constants.js';
@@ -38,16 +41,39 @@ function start() {
   const engine = new Engine(canvas, { onError: showError });
   engine.setQuality(preset);
 
+  const ripples = new Ripples(engine.scene);
   const backdrop = new Backdrop(engine.scene, { starCount: preset.starCount, pixelRatio: engine.pixelRatio });
-  const dust = new Dust(engine.scene, { count: Math.round(preset.dustCount * (mobile ? 0.6 : 1)), pixelRatio: engine.pixelRatio });
+  const dust = new Dust(engine.scene, {
+    count: Math.round(preset.dustCount * (mobile ? 0.6 : 1)),
+    pixelRatio: engine.pixelRatio,
+    rippleUniforms: ripples.uniforms,
+  });
   const bokeh = new Bokeh(engine.scene, { count: preset.bokehCount, pixelRatio: engine.pixelRatio });
-  const tree = new Tree(engine.scene, { count: treeCount, tree: TREE, pixelRatio: engine.pixelRatio });
+  const tree = new Tree(engine.scene, {
+    count: treeCount,
+    tree: TREE,
+    pixelRatio: engine.pixelRatio,
+    rippleUniforms: ripples.uniforms,
+  });
   const snow = new Snow(engine.scene, { count: preset.snowCount, pixelRatio: engine.pixelRatio });
   const shootingStars = new ShootingStars(engine.scene);
   const topStar = new TopStar(engine.scene);
-  const controls = new PointerControls(canvas, engine.camera);
+
+  // 点击画布 → 计算 3D 波纹起点（树上或地面）并触发水波荡漾
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const handleClick = (clientX, clientY) => {
+    const rect = canvas.getBoundingClientRect();
+    ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, engine.camera);
+    const origin = pickRippleOrigin(raycaster.ray.origin, raycaster.ray.direction);
+    ripples.spawn(origin, 1);
+  };
+
+  const controls = new PointerControls(canvas, engine.camera, { onClick: handleClick });
   controls.setAspect(engine.aspect);
 
+  engine.add(ripples);
   engine.add(backdrop);
   engine.add(dust);
   engine.add(bokeh);
@@ -72,6 +98,7 @@ function start() {
     topStar.setColors(theme);
     snow.setColor(theme.snow);
     shootingStars.setColors(theme);
+    ripples.setColor(theme.star);
     const root = document.documentElement.style;
     root.setProperty('--accent', theme.accent);
     root.setProperty('--accent-soft', theme.accentSoft);
@@ -131,7 +158,7 @@ function start() {
 
   engine.start();
   // 暴露调试句柄，方便在控制台查看状态
-  window.__tree = { engine, tree, controls, setMode, setTheme, qualityId };
+  window.__tree = { engine, tree, controls, ripples, setMode, setTheme, qualityId };
 }
 
 try {
