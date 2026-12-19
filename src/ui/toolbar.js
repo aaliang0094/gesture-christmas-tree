@@ -4,9 +4,10 @@ import { THEMES, THEME_ORDER } from '../config/themes.js';
  * 工具栏、主题色块与键盘快捷键
  */
 export class Toolbar {
-  constructor({ onMode, onTheme, onRotate, onFireworks, onMusic, onPhotos, onGesture, initialTheme }) {
+  constructor({ onMode, onTheme, onRotate, onFireworks, onMusic, onPhotos, onBlessing, onGesture, initialTheme }) {
     this.onMode = onMode;
     this.onGesture = onGesture;
+    this.onBlessing = onBlessing;
     this.onTheme = onTheme;
     this.onRotate = onRotate;
     this.onFireworks = onFireworks;
@@ -23,6 +24,7 @@ export class Toolbar {
     this.btnGesture = document.getElementById('btn-gesture');
     this.btnMusic = document.getElementById('btn-music');
     this.btnPhotos = document.getElementById('btn-photos');
+    this.btnBlessing = document.getElementById('btn-blessing');
     this.btnRotate = document.getElementById('btn-rotate');
     this.btnHide = document.getElementById('btn-hide');
     this.btnShow = document.getElementById('btn-show');
@@ -68,6 +70,9 @@ export class Toolbar {
     this.btnPhotos.addEventListener('click', () => {
       this.onPhotos?.();
     });
+    this.btnBlessing.addEventListener('click', () => {
+      this.onBlessing?.();
+    });
     this.btnRotate.addEventListener('click', () => {
       this.setRotate(!this.rotating);
     });
@@ -91,6 +96,8 @@ export class Toolbar {
         this.onMusic?.();
       } else if (k === 'p') {
         this.onPhotos?.();
+      } else if (k === 'b') {
+        this.onBlessing?.();
       } else if (k === 'escape' && this.uiHidden) {
         this.setUIHidden(false);
       } else if (k >= '1' && k <= '9') {

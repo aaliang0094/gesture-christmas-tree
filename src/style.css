@@ -78,6 +78,10 @@ body::after {
 
 .brand {
   margin: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  outline: none;
+  border-radius: 8px;
   font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
   font-weight: 500;
   font-style: italic;
@@ -588,4 +592,44 @@ body.ui-hidden .hand-hud {
 
 body.ui-hidden .hand-reticle {
   display: none;
+}
+
+
+/* ---------- 祝福编辑 ---------- */
+.brand[contenteditable='true'] {
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+  outline: 2px dashed var(--accent);
+  outline-offset: 6px;
+}
+
+.blessing-panel {
+  width: min(460px, 100%);
+}
+
+.blessing-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.blessing-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.blessing-field input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }

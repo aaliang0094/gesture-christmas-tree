@@ -11,6 +11,7 @@ import { Fireworks } from './scene/fireworks.js';
 import { Ripples } from './scene/ripples.js';
 import { Lake } from './scene/lake.js';
 import { PhotoWall } from './scene/photoWall.js';
+import { TextParticles } from './scene/textParticles.js';
 import { TopStar } from './scene/star.js';
 import { PointerControls } from './interaction/pointerControls.js';
 import { pickRippleOrigin } from './interaction/rippleMath.js';
@@ -20,6 +21,8 @@ import { Countdown } from './ui/countdown.js';
 import { SoundEngine } from './audio/soundEngine.js';
 import { PhotoStore } from './storage/photoStore.js';
 import { PhotoPanel } from './ui/photoPanel.js';
+import { BlessingPanel } from './ui/blessingPanel.js';
+import { loadBlessing, saveBlessing, sanitizeBlessing } from './storage/blessing.js';
 import { THEMES, THEME_ORDER, mixTheme } from './config/themes.js';
 import { TREE, QUALITY_PRESETS, pickInitialQuality } from './config/constants.js';
 
@@ -73,6 +76,7 @@ function start() {
   const sound = new SoundEngine();
   const shootingStars = new ShootingStars(engine.scene);
   const photoWall = new PhotoWall(engine.scene, { maxPhotos: 30 });
+  const textParticles = new TextParticles(engine.scene, { pixelRatio: engine.pixelRatio });
   const fireworks = new Fireworks(engine.scene, {
     pixelRatio: engine.pixelRatio,
     onLaunch: () => sound.playLaunch(),
@@ -119,6 +123,7 @@ function start() {
   engine.add(fireworks);
   engine.add(topStar);
   engine.add({ update: (dt, time) => photoWall.update(dt, time, engine.camera) });
+  engine.add({ update: (dt, time) => textParticles.update(dt, time, engine.camera) });
   engine.add(controls);
 
   // ---------- 主题状态与平滑过渡 ----------
@@ -138,6 +143,7 @@ function start() {
     shootingStars.setColors(theme);
     ripples.setColor(theme.star);
     lake.setTheme(theme);
+    textParticles.setPalette(theme.palette);
     fireworks.setPalette(theme.palette, theme.star);
     const root = document.documentElement.style;
     root.setProperty('--accent', theme.accent);
@@ -412,6 +418,60 @@ function start() {
   handCollapse.addEventListener('click', () => handHud.classList.toggle('collapsed'));
   handClose.addEventListener('click', () => handTracker?.stop());
 
+  // ---------- 祝福文字：标题可点击直接编辑，粒子文字漂浮在湖面上方 ----------
+  const brandEl = document.querySelector('.brand');
+  let blessing = loadBlessing();
+  const applyBlessing = (next) => {
+    blessing = sanitizeBlessing(next);
+    brandEl.textContent = blessing.greeting;
+    document.title = `${blessing.greeting} · 手势粒子圣诞树`;
+    textParticles.setText(blessing.message, blessing.from);
+    return blessing;
+  };
+  applyBlessing(blessing);
+  const saveAndApplyBlessing = (next) => {
+    applyBlessing(next);
+    saveBlessing(blessing);
+  };
+  const blessingPanel = new BlessingPanel({ initial: blessing, onSave: saveAndApplyBlessing });
+
+  // 点击左上角标题直接编辑
+  brandEl.title = '点击修改标题';
+  let greetingBeforeEdit = '';
+  brandEl.addEventListener('click', () => {
+    if (brandEl.isContentEditable) return;
+    greetingBeforeEdit = blessing.greeting;
+    brandEl.contentEditable = 'true';
+    brandEl.focus();
+    const range = document.createRange();
+    range.selectNodeContents(brandEl);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  });
+  const finishGreetingEdit = (commit) => {
+    if (!brandEl.isContentEditable) return;
+    brandEl.contentEditable = 'false';
+    if (commit) {
+      saveAndApplyBlessing({ ...blessing, greeting: brandEl.textContent });
+    } else {
+      brandEl.textContent = greetingBeforeEdit;
+    }
+  };
+  brandEl.addEventListener('keydown', (e) => {
+    if (!brandEl.isContentEditable) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      finishGreetingEdit(true);
+      brandEl.blur();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      finishGreetingEdit(false);
+      brandEl.blur();
+    }
+  });
+  brandEl.addEventListener('blur', () => finishGreetingEdit(true));
+
   const toolbar = new Toolbar({
     initialTheme: themeCurrent.id,
     onMode: setMode,
@@ -419,6 +479,7 @@ function start() {
     onFireworks: handleFireworks,
     onMusic: handleMusic,
     onPhotos: () => photoPanel.toggle(),
+    onBlessing: () => blessingPanel.toggle(),
     onGesture: toggleGesture,
     onRotate: (on) => {
       controls.autoRotate = on;
@@ -434,6 +495,7 @@ function start() {
     backdrop.setPixelRatio(engine.pixelRatio);
     fireworks.setPixelRatio(engine.pixelRatio);
     lake.resize(engine.width, engine.height, engine.pixelRatio);
+    textParticles.setPixelRatio(engine.pixelRatio);
     controls.setAspect(engine.aspect);
   });
 
@@ -445,7 +507,7 @@ function start() {
 
   engine.start();
   // 暴露调试句柄，方便在控制台查看状态
-  window.__tree = { engine, tree, controls, ripples, lake, fireworks, countdown, toolbar, sound, photoWall, photoStore, photoPanel, gestureMachine, setMode, setTheme, qualityId };
+  window.__tree = { engine, tree, controls, ripples, lake, fireworks, countdown, toolbar, sound, photoWall, photoStore, photoPanel, textParticles, blessingPanel, gestureMachine, setMode, setTheme, qualityId };
 }
 
 try {

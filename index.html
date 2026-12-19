@@ -37,6 +37,31 @@
       </div>
     </div>
 
+    <div id="blessing-modal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="blessing-dialog-title">
+      <div class="photo-panel blessing-panel">
+        <header class="photo-panel-head">
+          <h2 id="blessing-dialog-title">编辑祝福</h2>
+          <button id="blessing-close" class="photo-close" type="button" aria-label="关闭祝福编辑">×</button>
+        </header>
+        <label class="blessing-field">
+          <span>页面标题</span>
+          <input id="blessing-greeting" type="text" maxlength="24" placeholder="Merry Christmas" autocomplete="off" />
+        </label>
+        <label class="blessing-field">
+          <span>粒子祝福语（漂浮在湖面上方）</span>
+          <input id="blessing-message" type="text" maxlength="24" placeholder="圣诞快乐 · 平安喜乐" autocomplete="off" />
+        </label>
+        <label class="blessing-field">
+          <span>署名（可选）</span>
+          <input id="blessing-from" type="text" maxlength="16" placeholder="例如：小明" autocomplete="off" />
+        </label>
+        <footer class="photo-panel-foot">
+          <button id="blessing-save" class="tool-btn primary" type="button">保存并展示</button>
+          <button id="blessing-reset" class="tool-btn" type="button">恢复默认</button>
+        </footer>
+      </div>
+    </div>
+
     <div id="toast" class="toast hidden" role="status"></div>
 
     <div id="hand-hud" class="hand-hud hidden">
@@ -77,6 +102,9 @@
         </button>
         <button id="btn-photos" class="tool-btn" type="button" title="上传和管理我的照片 (P)">
           照片
+        </button>
+        <button id="btn-blessing" class="tool-btn" type="button" title="编辑标题与粒子祝福语 (B)">
+          祝福
         </button>
         <div class="divider" aria-hidden="true"></div>
         <div id="theme-group" class="theme-group" role="group" aria-label="主题配色"></div>
