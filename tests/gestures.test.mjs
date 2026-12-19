@@ -7,7 +7,7 @@ import { computeFeatures, GestureStateMachine, describeGesture } from '../src/in
  * @param {{ fingers?: boolean[], pinch?: boolean }} opts
  *   fingers: [食指, 中指, 无名指, 小指] 是否伸直
  */
-function makeLandmarks({ fingers = [false, false, false, false], pinch = false } = {}) {
+function makeLandmarks({ fingers = [false, false, false, false], pinch = false, thumbOut = false } = {}) {
   const lm = new Array(21).fill(null).map(() => ({ x: 0.5, y: 0.5, z: 0 }));
   lm[0] = { x: 0.5, y: 0.85, z: 0 }; // 手腕
   lm[9] = { x: 0.5, y: 0.6, z: 0 }; // 中指根 → palm = 0.25
@@ -28,8 +28,11 @@ function makeLandmarks({ fingers = [false, false, false, false], pinch = false }
   if (pinch) {
     // 拇指尖贴近食指尖
     lm[4] = { x: 0.42, y: 0.43, z: 0 };
+  } else if (thumbOut) {
+    lm[4] = { x: 0.22, y: 0.64, z: 0 };
   } else {
-    lm[4] = { x: 0.25, y: 0.7, z: 0 };
+    // 拇指收拢在掌心旁
+    lm[4] = { x: 0.53, y: 0.66, z: 0 };
   }
   return lm;
 }
@@ -41,7 +44,7 @@ test('握拳、张掌、捏合、三指、两指特征识别正确', () => {
   assert.equal(fist.open, false);
   assert.equal(fist.pinch, false);
 
-  const open = computeFeatures(makeLandmarks({ fingers: [true, true, true, true] }));
+  const open = computeFeatures(makeLandmarks({ fingers: [true, true, true, true], thumbOut: true }));
   assert.equal(open.open, true);
   assert.equal(open.fist, false);
   assert.equal(open.extendedCount, 4);
@@ -57,6 +60,13 @@ test('握拳、张掌、捏合、三指、两指特征识别正确', () => {
   const two = computeFeatures(makeLandmarks({ fingers: [true, true, false, false] }));
   assert.equal(two.two, true);
   assert.equal(two.three, false);
+  assert.equal(two.thumbOut, false);
+
+  // 拇指张开的「拇指+食指+中指」也识别为三指，不算两指
+  const threeThumb = computeFeatures(makeLandmarks({ fingers: [true, true, false, false], thumbOut: true }));
+  assert.equal(threeThumb.three, true);
+  assert.equal(threeThumb.two, false);
+  assert.equal(threeThumb.thumbOut, true);
 });
 
 test('无效关键点返回 invalid', () => {
@@ -125,9 +135,26 @@ test('状态机：手丢失超过 300ms 会松开捏合并复位指针', () => {
   assert.deepEqual(lost2.events, [{ type: 'pinch:end' }]);
 });
 
-test('describeGesture 返回对应提示', () => {
+test('describeGesture 根据是否已识别三指给出不同提示', () => {
   assert.equal(describeGesture(null), '未检测到手掌');
   assert.match(describeGesture(computeFeatures(makeLandmarks({ fingers: [false, false, false, false] }))), /握拳/);
-  assert.match(describeGesture(computeFeatures(makeLandmarks({ fingers: [true, true, true, true] }))), /张掌/);
+  assert.match(describeGesture(computeFeatures(makeLandmarks({ fingers: [true, true, true, true], thumbOut: true }))), /张掌/);
   assert.match(describeGesture(computeFeatures(makeLandmarks({ fingers: [true, false, false, false], pinch: true }))), /捏合/);
+
+  const two = computeFeatures(makeLandmarks({ fingers: [true, true, false, false] }));
+  assert.match(describeGesture(two, { seqStage: 0 }), /先比三指/);
+  assert.match(describeGesture(two, { seqStage: 1 }), /发射烟花/);
+  assert.match(describeGesture(null, { seqStage: 1 }), /已就绪/);
+});
+
+test('状态机：拇指张开的三指 → 收起拇指变两指 也能触发烟花', () => {
+  const sm = new GestureStateMachine();
+  const threeThumb = computeFeatures(makeLandmarks({ fingers: [true, true, false, false], thumbOut: true }));
+  const two = computeFeatures(makeLandmarks({ fingers: [true, true, false, false] }));
+  sm.update(threeThumb, 0);
+  assert.deepEqual(sm.update(threeThumb, 140).events, [{ type: 'seq:three' }]);
+  // 仍保持三指姿势时不会误触发
+  assert.deepEqual(sm.update(threeThumb, 400).events, []);
+  sm.update(two, 450);
+  assert.deepEqual(sm.update(two, 600).events, [{ type: 'fireworks' }]);
 });

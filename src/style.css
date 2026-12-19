@@ -569,6 +569,11 @@ body.ui-hidden .toolbar {
   transition: width 0.12s ease, height 0.12s ease, background 0.12s ease;
 }
 
+.hand-reticle.is-armed {
+  border-color: #ffffff;
+  box-shadow: 0 0 12px #ffe490, 0 0 28px rgba(255, 200, 95, 0.85), inset 0 0 6px #fff2c0;
+}
+
 .hand-reticle.is-pinching {
   width: 10px;
   height: 10px;

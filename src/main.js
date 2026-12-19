@@ -14,7 +14,7 @@ import { PhotoWall } from './scene/photoWall.js';
 import { TopStar } from './scene/star.js';
 import { PointerControls } from './interaction/pointerControls.js';
 import { pickRippleOrigin } from './interaction/rippleMath.js';
-import { GestureStateMachine, clamp } from './interaction/gestures.js';
+import { GestureStateMachine, describeGesture, clamp } from './interaction/gestures.js';
 import { Toolbar } from './ui/toolbar.js';
 import { Countdown } from './ui/countdown.js';
 import { SoundEngine } from './audio/soundEngine.js';
@@ -331,8 +331,12 @@ function start() {
         if (photoWall.focusedId) photoWall.unfocus();
       } else if (ev.type === 'fireworks') {
         if (toolbar.fireworksState === 'idle') handleFireworks();
+      } else if (ev.type === 'seq:three') {
+        // 三指已识别：给一个轻提示音 + 准星变亮，告诉用户接下来比两指
+        sound.playRipple();
       }
     }
+    reticleEl.classList.toggle('is-armed', gestureMachine.seqStage === 1);
 
     if (pointer) {
       const nx = clamp(pointer.x, -1.05, 1.05);
@@ -389,8 +393,8 @@ function start() {
           previewCanvas: document.getElementById('hand-preview'),
           onStateChange: handleHandState,
           onFrame: handleHandFrame,
-          onLabel: (text) => {
-            handLabel.textContent = text;
+          onLabel: (features) => {
+            handLabel.textContent = describeGesture(features, gestureMachine);
           },
         });
         if (window.__tree) window.__tree.handTracker = handTracker;

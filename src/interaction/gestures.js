@@ -46,10 +46,22 @@ export function computeFeatures(landmarks) {
   const indexLoose = dist(wrist, landmarks[8]) > dist(wrist, landmarks[6]) * 1.05;
   const pinch = pinchRatio < 0.32 && indexLoose;
 
+  // 拇指是否张开（拇指尖离小指根足够远）
+  const thumbOut = dist(landmarks[4], landmarks[17]) / palm > 1.38;
+
+  const IF = fingers[0];
+  const MF = fingers[1];
+  const RF = fingers[2];
+  const PF = fingers[3];
+
   const fist = extendedCount === 0 && !pinch;
   const open = extendedCount >= 4 && !pinch;
-  const three = fingers[0] && fingers[1] && fingers[2] && !fingers[3] && !pinch;
-  const two = fingers[0] && fingers[1] && !fingers[2] && !fingers[3] && !pinch;
+  // 三指支持两种常见比法：食指+中指+无名指，或拇指+食指+中指（拇指张开）
+  const threeClassic = IF && MF && RF && !PF && !pinch;
+  const threeThumb = IF && MF && !RF && !PF && !pinch && thumbOut;
+  const three = threeClassic || threeThumb;
+  // 两指：食指+中指伸直，无名指/小指蜷曲，且拇指没有张开
+  const two = IF && MF && !RF && !PF && !pinch && !thumbOut;
 
   const centerRaw = landmarks[9];
   return {
@@ -58,6 +70,7 @@ export function computeFeatures(landmarks) {
     fingers,
     extendedCount,
     pinchRatio,
+    thumbOut,
     pinch,
     fist,
     open,
@@ -74,7 +87,7 @@ export function computeFeatures(landmarks) {
 export const GESTURE_DEFAULTS = {
   modeHoldMs: 180,
   pinchHoldMs: 120,
-  seqHoldMs: 140,
+  seqHoldMs: 120,
   seqWindowMs: 2200,
   lostResetMs: 300,
   smooth: 0.35,
@@ -197,13 +210,20 @@ export class GestureStateMachine {
   }
 }
 
-/** 把手势特征转成界面提示文字 */
-export function describeGesture(features) {
-  if (!features || !features.valid) return '未检测到手掌';
+/**
+ * 把手势特征转成界面提示文字
+ * @param {object} features
+ * @param {{ seqStage?: number } | null} [machine] 手势状态机，用于区分「两指是否已就绪」
+ */
+export function describeGesture(features, machine) {
+  const armed = Boolean(machine && machine.seqStage === 1);
+  if (!features || !features.valid) {
+    return armed ? '已就绪 · 比出两指发射烟花' : '未检测到手掌';
+  }
   if (features.pinch) return '捏合';
   if (features.fist) return '握拳 · 聚成圣诞树';
   if (features.open) return '张掌 · 星云散开';
-  if (features.three) return '三指 · 准备烟花';
-  if (features.two) return '两指 · 发射烟花';
-  return '已识别手掌';
+  if (features.three) return armed ? '三指已就绪 · 现在比两指' : '三指 · 保持一下';
+  if (features.two) return armed ? '两指 · 发射烟花！' : '两指 · 需先比三指再比两指';
+  return armed ? '已就绪 · 比出两指发射烟花' : '已识别手掌';
 }

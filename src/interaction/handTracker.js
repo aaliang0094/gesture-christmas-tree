@@ -1,5 +1,5 @@
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
-import { computeFeatures, describeGesture, clamp } from './gestures.js';
+import { computeFeatures, clamp } from './gestures.js';
 
 const BASE = import.meta.env.BASE_URL || './';
 const WASM_PATH = `${BASE}models/mediapipe/wasm`;
@@ -76,7 +76,7 @@ export class HandTracker {
       this.lastDetectTs = 0;
       this.interval = this.mobile ? 70 : 40;
       this.onStateChange({ status: 'active', message: '手势已开启，对着摄像头做手势' });
-      this.onLabel('等待手掌…', false);
+      this.onLabel({ valid: false });
       this._loop();
     } catch (err) {
       this._stopInternal();
@@ -193,7 +193,7 @@ export class HandTracker {
       const landmarks = result?.landmarks?.[0] || null;
       const features = landmarks ? computeFeatures(landmarks) : { valid: false };
       this.onFrame(features, now);
-      this.onLabel(describeGesture(features), Boolean(landmarks));
+      this.onLabel(features);
       this._drawPreview(landmarks);
     } catch (err) {
       console.warn('手势识别出错：', err);
