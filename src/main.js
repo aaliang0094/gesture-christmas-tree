@@ -1,7 +1,126 @@
 import './style.css';
+import { Engine } from './core/engine.js';
+import { Backdrop } from './scene/backdrop.js';
+import { Tree } from './scene/tree.js';
+import { Snow } from './scene/snow.js';
+import { TopStar } from './scene/star.js';
+import { PointerControls } from './interaction/pointerControls.js';
+import { Toolbar } from './ui/toolbar.js';
+import { THEMES, THEME_ORDER, mixTheme } from './config/themes.js';
+import { TREE, QUALITY_PRESETS, pickInitialQuality } from './config/constants.js';
 
-const status = document.getElementById('status');
+const canvas = document.getElementById('scene');
+const errorOverlay = document.getElementById('error-overlay');
+const errorText = document.getElementById('error-text');
 
-if (status) {
-  status.textContent = '项目脚手架已就绪，3D 场景开发中…';
+function showError(message) {
+  errorText.textContent = message;
+  errorOverlay.classList.remove('hidden');
+}
+
+const smooth = (t) => t * t * (3 - 2 * t);
+
+function start() {
+  const mobile =
+    window.matchMedia('(pointer: coarse)').matches ||
+    Math.min(window.innerWidth, window.innerHeight) < 640;
+  const qualityId = pickInitialQuality({
+    mobile,
+    cores: navigator.hardwareConcurrency || 4,
+    saveData: Boolean(navigator.connection?.saveData),
+  });
+  const preset = QUALITY_PRESETS[qualityId];
+  const treeCount = Math.round(preset.treeParticles * (mobile ? preset.mobileScale : 1));
+
+  const engine = new Engine(canvas, { onError: showError });
+  engine.setQuality(preset);
+
+  const backdrop = new Backdrop(engine.scene, { starCount: preset.starCount });
+  const tree = new Tree(engine.scene, { count: treeCount, tree: TREE, pixelRatio: engine.pixelRatio });
+  const snow = new Snow(engine.scene, { count: preset.snowCount, pixelRatio: engine.pixelRatio });
+  const topStar = new TopStar(engine.scene);
+  const controls = new PointerControls(canvas, engine.camera);
+  controls.setAspect(engine.aspect);
+
+  engine.add(backdrop);
+  engine.add(tree);
+  engine.add(snow);
+  engine.add(topStar);
+  engine.add(controls);
+
+  // ---------- 主题状态与平滑过渡 ----------
+  let themeFrom = THEMES[THEME_ORDER[0]];
+  let themeTo = themeFrom;
+  let themeCurrent = themeFrom;
+  let themeT = 1;
+  const THEME_DURATION = 0.9;
+
+  const applyTheme = (theme) => {
+    tree.setPalette(theme.palette);
+    backdrop.setColors(theme);
+    topStar.setColors(theme);
+    snow.setColor(theme.snow);
+    const root = document.documentElement.style;
+    root.setProperty('--accent', theme.accent);
+    root.setProperty('--accent-soft', theme.accentSoft);
+    root.setProperty('--text', theme.textColor);
+    root.setProperty('--text-glow', theme.textShadow);
+  };
+  applyTheme(themeCurrent);
+
+  engine.add({
+    update(dt) {
+      if (themeT >= 1) return;
+      themeT = Math.min(1, themeT + dt / THEME_DURATION);
+      themeCurrent = mixTheme(themeFrom, themeTo, smooth(themeT));
+      applyTheme(themeCurrent);
+    },
+  });
+
+  // ---------- 形态与工具栏 ----------
+  let mode = 'tree';
+  const setMode = (next) => {
+    mode = next;
+    tree.setMorphTarget(next === 'scatter' ? 1 : 0);
+    toolbar.setMode(next);
+  };
+  const setTheme = (id) => {
+    if (!THEMES[id] || (id === themeTo.id && themeT >= 1)) return;
+    themeFrom = themeCurrent;
+    themeTo = THEMES[id];
+    themeT = 0;
+    toolbar.setTheme(id);
+  };
+
+  const toolbar = new Toolbar({
+    initialTheme: themeCurrent.id,
+    onMode: setMode,
+    onTheme: setTheme,
+    onRotate: (on) => {
+      controls.autoRotate = on;
+    },
+  });
+
+  // ---------- 尺寸与可见性 ----------
+  window.addEventListener('resize', () => {
+    tree.setPixelRatio(engine.pixelRatio);
+    snow.setPixelRatio(engine.pixelRatio);
+    controls.setAspect(engine.aspect);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) engine.pause();
+    else engine.start();
+  });
+
+  engine.start();
+  // 暴露调试句柄，方便在控制台查看状态
+  window.__tree = { engine, tree, controls, setMode, setTheme, qualityId };
+}
+
+try {
+  start();
+} catch (err) {
+  console.error(err);
+  showError(err?.message || '初始化 3D 场景失败，请刷新页面重试。');
 }
