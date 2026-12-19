@@ -78,7 +78,7 @@ export class Engine {
     this.composer.setPixelRatio(pr);
     this.composer.setSize(width, height);
 
-    // 泛光在半分辨率或更低分辨率上计算，降低移动端开销
+    // 泛光按画质档位设置分辨率（低分辨率下 UnrealBloomPass 会把亮点放大成方块伪影）
     const scale = this.quality.bloomScale;
     const ew = Math.max(1, Math.round(width * pr * scale));
     const eh = Math.max(1, Math.round(height * pr * scale));

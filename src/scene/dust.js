@@ -1,0 +1,155 @@
+import * as THREE from 'three';
+import { mulberry32 } from './treeLayout.js';
+
+const vertexShader = /* glsl */ `
+  uniform float uTime;
+  uniform float uSize;
+  uniform float uPixelRatio;
+  uniform vec3 uColor0;
+  uniform vec3 uColor1;
+  uniform vec3 uColor2;
+  uniform vec3 uColor3;
+  uniform vec3 uColor4;
+
+  attribute float aTint;
+  attribute float aSize;
+  attribute float aPhase;
+
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  void main() {
+    vec3 p = position;
+
+    // 星尘缓慢绕中心旋转，并带轻微上下浮动
+    float ang = uTime * 0.012;
+    float ca = cos(ang);
+    float sa = sin(ang);
+    p.xz = mat2(ca, -sa, sa, ca) * p.xz;
+    p.y += sin(uTime * 0.6 + aPhase * 6.2831) * 0.12;
+
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * mv;
+
+    float twinkle = 0.6 + 0.4 * sin(uTime * (1.2 + aPhase * 1.4) + aPhase * 6.2831);
+    gl_PointSize = uSize * aSize * uPixelRatio * (0.7 + 0.5 * twinkle) / max(0.1, -mv.z);
+
+    vec3 col = mix(uColor0, uColor1, step(0.5, aTint));
+    col = mix(col, uColor2, step(1.5, aTint));
+    col = mix(col, uColor3, step(2.5, aTint));
+    col = mix(col, uColor4, step(3.5, aTint));
+
+    vColor = col * (0.55 + 0.45 * twinkle);
+    vAlpha = 0.85;
+  }
+`;
+
+const fragmentShader = /* glsl */ `
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main() {
+    vec2 uv = gl_PointCoord - 0.5;
+    float d = length(uv);
+    float core = smoothstep(0.5, 0.0, d);
+    float glow = pow(core, 2.0);
+    gl_FragColor = vec4(vColor * glow * vAlpha, glow);
+  }
+`;
+
+/**
+ * 银河星尘：铺满地面并向远处延伸的细碎粒子海，少量漂浮在低空
+ */
+export class Dust {
+  constructor(scene, { count = 2600, pixelRatio = 1 } = {}) {
+    const rand = mulberry32(9090);
+    const positions = new Float32Array(count * 3);
+    const tint = new Float32Array(count);
+    const size = new Float32Array(count);
+    const phase = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const floating = rand() < 0.18;
+      let r;
+      let y;
+      if (floating) {
+        r = 3 + 22 * rand();
+        y = 0.5 + rand() * 9;
+      } else {
+        r = 1.6 + 44 * Math.pow(rand(), 1.45);
+        y = 0.04 + Math.pow(rand(), 2) * 0.5;
+      }
+      const a = rand() * Math.PI * 2;
+      positions[i * 3] = Math.cos(a) * r;
+      positions[i * 3 + 1] = y;
+      positions[i * 3 + 2] = Math.sin(a) * r;
+
+      const kind = rand();
+      if (kind < 0.46) {
+        tint[i] = 2; // 暖金
+        size[i] = 0.6 + rand() * 0.7;
+      } else if (kind < 0.78) {
+        tint[i] = 0; // 亮叶色
+        size[i] = 0.55 + rand() * 0.65;
+      } else if (kind < 0.93) {
+        tint[i] = 1; // 深叶色
+        size[i] = 0.6 + rand() * 0.6;
+      } else {
+        tint[i] = 4; // 星芒高光
+        size[i] = 1.3 + rand() * 1.1;
+      }
+      phase[i] = rand();
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('aTint', new THREE.BufferAttribute(tint, 1));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+
+    this.uniforms = {
+      uTime: { value: 0 },
+      uSize: { value: 62 },
+      uPixelRatio: { value: pixelRatio },
+      uColor0: { value: new THREE.Vector3(1, 1, 1) },
+      uColor1: { value: new THREE.Vector3(1, 1, 1) },
+      uColor2: { value: new THREE.Vector3(1, 1, 1) },
+      uColor3: { value: new THREE.Vector3(1, 1, 1) },
+      uColor4: { value: new THREE.Vector3(1, 1, 1) },
+    };
+
+    this.points = new THREE.Points(
+      geo,
+      new THREE.ShaderMaterial({
+        uniforms: this.uniforms,
+        vertexShader,
+        fragmentShader,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.points.frustumCulled = false;
+    scene.add(this.points);
+  }
+
+  setPalette(palette) {
+    this.uniforms.uColor0.value.set(...palette[0]).multiplyScalar(0.9);
+    this.uniforms.uColor1.value.set(...palette[1]).multiplyScalar(1.2);
+    this.uniforms.uColor2.value.set(...palette[2]).multiplyScalar(0.75);
+    this.uniforms.uColor3.value.set(...palette[3]);
+    this.uniforms.uColor4.value.set(...palette[4]).multiplyScalar(0.9);
+  }
+
+  setPixelRatio(pr) {
+    this.uniforms.uPixelRatio.value = pr;
+  }
+
+  update(dt, time) {
+    this.uniforms.uTime.value = time;
+  }
+
+  dispose() {
+    this.points.geometry.dispose();
+    this.points.material.dispose();
+  }
+}

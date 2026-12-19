@@ -3,6 +3,9 @@ import { Engine } from './core/engine.js';
 import { Backdrop } from './scene/backdrop.js';
 import { Tree } from './scene/tree.js';
 import { Snow } from './scene/snow.js';
+import { Dust } from './scene/dust.js';
+import { Bokeh } from './scene/bokeh.js';
+import { ShootingStars } from './scene/shootingStar.js';
 import { TopStar } from './scene/star.js';
 import { PointerControls } from './interaction/pointerControls.js';
 import { Toolbar } from './ui/toolbar.js';
@@ -35,16 +38,22 @@ function start() {
   const engine = new Engine(canvas, { onError: showError });
   engine.setQuality(preset);
 
-  const backdrop = new Backdrop(engine.scene, { starCount: preset.starCount });
+  const backdrop = new Backdrop(engine.scene, { starCount: preset.starCount, pixelRatio: engine.pixelRatio });
+  const dust = new Dust(engine.scene, { count: preset.dustCount, pixelRatio: engine.pixelRatio });
+  const bokeh = new Bokeh(engine.scene, { count: preset.bokehCount, pixelRatio: engine.pixelRatio });
   const tree = new Tree(engine.scene, { count: treeCount, tree: TREE, pixelRatio: engine.pixelRatio });
   const snow = new Snow(engine.scene, { count: preset.snowCount, pixelRatio: engine.pixelRatio });
+  const shootingStars = new ShootingStars(engine.scene);
   const topStar = new TopStar(engine.scene);
   const controls = new PointerControls(canvas, engine.camera);
   controls.setAspect(engine.aspect);
 
   engine.add(backdrop);
+  engine.add(dust);
+  engine.add(bokeh);
   engine.add(tree);
   engine.add(snow);
+  engine.add(shootingStars);
   engine.add(topStar);
   engine.add(controls);
 
@@ -57,9 +66,12 @@ function start() {
 
   const applyTheme = (theme) => {
     tree.setPalette(theme.palette);
+    dust.setPalette(theme.palette);
+    bokeh.setPalette(theme.palette);
     backdrop.setColors(theme);
     topStar.setColors(theme);
     snow.setColor(theme.snow);
+    shootingStars.setColors(theme);
     const root = document.documentElement.style;
     root.setProperty('--accent', theme.accent);
     root.setProperty('--accent-soft', theme.accentSoft);
@@ -105,6 +117,9 @@ function start() {
   window.addEventListener('resize', () => {
     tree.setPixelRatio(engine.pixelRatio);
     snow.setPixelRatio(engine.pixelRatio);
+    dust.setPixelRatio(engine.pixelRatio);
+    bokeh.setPixelRatio(engine.pixelRatio);
+    backdrop.setPixelRatio(engine.pixelRatio);
     controls.setAspect(engine.aspect);
   });
 

@@ -14,9 +14,11 @@ export const QUALITY_PRESETS = {
     treeParticles: 6000,
     snowCount: 350,
     starCount: 600,
+    dustCount: 1400,
+    bokehCount: 12,
     mobileScale: 0.65,
     maxDpr: 1.0,
-    bloomScale: 0.25,
+    bloomScale: 1.0,
   },
   medium: {
     id: 'medium',
@@ -24,9 +26,11 @@ export const QUALITY_PRESETS = {
     treeParticles: 14000,
     snowCount: 700,
     starCount: 1000,
+    dustCount: 2600,
+    bokehCount: 20,
     mobileScale: 0.55,
     maxDpr: 1.25,
-    bloomScale: 0.5,
+    bloomScale: 1.0,
   },
   high: {
     id: 'high',
@@ -34,9 +38,11 @@ export const QUALITY_PRESETS = {
     treeParticles: 28000,
     snowCount: 1100,
     starCount: 1400,
+    dustCount: 4200,
+    bokehCount: 28,
     mobileScale: 0.5,
     maxDpr: 1.5,
-    bloomScale: 0.5,
+    bloomScale: 1.0,
   },
 };
 

@@ -12,6 +12,9 @@ test('主题配置完整且顺序有效', () => {
     assert.equal(theme.id, id);
     assert.equal(theme.palette.length, 5);
     for (const color of theme.palette) assert.equal(color.length, 3);
+    for (const key of ['nebulaA', 'nebulaB', 'auroraA', 'auroraB', 'skyTop', 'skyBottom', 'haze', 'snow', 'star']) {
+      assert.equal(theme[key]?.length, 3, `${id}.${key}`);
+    }
   }
 });
 
