@@ -1,0 +1,53 @@
+# Gesture Christmas Tree · 手势粒子圣诞树
+
+一个打开网页就能玩的 3D 粒子圣诞树：用摄像头手势控制树的聚散、旋转和烟花，可以上传自己的照片挂到树上。
+
+- **在线体验**：https://aaliang0094.github.io/gesture-christmas-tree/
+- **当前状态**：🚧 开发中（M0 脚手架已完成，M1 3D 场景进行中）
+
+## 功能规划
+
+| 模块 | 内容 | 状态 |
+|---|---|---|
+| 3D 场景 | 程序化粒子圣诞树、顶星、飘雪、Bloom 泛光、鼠标/触屏旋转缩放 | 计划中 |
+| 手势控制 | 握拳=聚成树、张掌=散开/转视角、捏合=抓取照片、手势触发烟花 | 计划中 |
+| 照片 | 本地选图上传、自动压缩、IndexedDB 存储、挂在树上、放大查看 | 计划中 |
+| 特效 | 烟花粒子、可编辑祝福文字、多套配色主题 | 计划中 |
+| 适配 | 桌面 + 手机、画质档位、FPS 自动降档 | 计划中 |
+
+## 本地运行
+
+```bash
+npm install
+npm run dev      # http://127.0.0.1:5173
+npm test         # 运行单元测试
+npm run build    # 生产构建，输出到 dist/
+```
+
+> 手势控制需要摄像头，浏览器只允许在 `localhost` 或 HTTPS 页面调用摄像头；GitHub Pages 自带 HTTPS。
+
+## 技术栈
+
+- [Vite](https://vitejs.dev/) + 原生 JavaScript（ES Module）
+- [Three.js](https://threejs.org/) — 3D 渲染
+- [MediaPipe Tasks Vision](https://developers.google.com/mediapipe) — 手势识别（M3 阶段引入）
+
+## 目录结构
+
+```
+src/            源码
+  main.js       入口
+  style.css     样式
+tests/          单元测试
+public/         静态资源
+.github/        GitHub Actions 部署工作流
+```
+
+## 隐私
+
+- 照片只保存在你自己的浏览器本地（IndexedDB），不会上传到任何服务器。
+- 摄像头画面只在本地用于手势识别，不会上传。
+
+## 许可证
+
+[MIT](./LICENSE)
