@@ -50,6 +50,20 @@ const skyFragment = /* glsl */ `
     return v;
   }
 
+  // 极光幕帘：起伏的底边 + 垂直光柱条纹
+  float auroraLayer(vec3 dir, float time, float seed) {
+    float x = dir.x * 2.6 + dir.z * 1.5;
+    float wave = sin(x * 1.5 + seed + time * 0.05) * 0.5
+               + sin(x * 2.8 - time * 0.035 + seed * 2.3) * 0.25;
+    float center = 0.16 + 0.05 * wave;
+    float h = dir.y;
+    float lower = smoothstep(center - 0.08, center + 0.02, h);
+    float upper = smoothstep(center + 0.26, center + 0.04, h);
+    float vert = lower * upper;
+    float rays = noise(vec3(x * 7.0 + seed * 13.0, h * 2.5 - time * 0.22, time * 0.06 + seed * 4.0));
+    return vert * (0.15 + 0.85 * smoothstep(0.35, 0.95, rays));
+  }
+
   void main() {
     vec3 dir = normalize(vPos);
     float h = dir.y;
@@ -70,11 +84,11 @@ const skyFragment = /* glsl */ `
     float cloudB = smoothstep(0.46, 0.9, n2) * skyMask;
     col += uNebulaA * cloudA * 0.5 + uNebulaB * cloudB * 0.45;
 
-    // 低空极光幕帘
-    float band = sin(dir.x * 4.0 + n1 * 3.2 + uTime * 0.06) * 0.5 + 0.5;
-    float curtain = pow(band, 3.0) * smoothstep(0.02, 0.24, h) * smoothstep(0.66, 0.3, h);
-    float rays = 0.5 + 0.5 * noise(vec3(dir.x * 16.0, dir.y * 2.0, uTime * 0.12));
-    col += mix(uAuroraA, uAuroraB, smoothstep(0.05, 0.5, h)) * curtain * rays * 0.6;
+    // 极光：前后两层幕帘叠加，底青绿、顶渐变为主题高光色
+    float a1 = auroraLayer(dir, uTime, 0.0);
+    float a2 = auroraLayer(dir + vec3(0.35, 0.0, -0.2), uTime * 1.15, 3.7);
+    vec3 auroraCol = mix(uAuroraA, uAuroraB, smoothstep(0.12, 0.56, h));
+    col += auroraCol * (a1 + a2 * 0.65) * 0.75;
 
     gl_FragColor = vec4(col, 1.0);
   }

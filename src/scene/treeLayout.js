@@ -39,11 +39,45 @@ export function generateTreeLayout(count, opts) {
     const t = Math.pow(rand(), 0.85); // 0 底部 → 1 顶部，底部更密
     const y = baseY + t * height;
     const taper = 1 - t;
-    const roll = rand();
+
+    // 颜色分组：亮叶 / 深叶 / 暖金灯 / 红饰 / 星芒；后三类是外层大颗粒
+    const kind = rand();
+    let k;
+    let sz;
+    let outer;
+    if (kind < 0.55) {
+      k = 0;
+      sz = 0.7 + rand() * 0.55;
+      outer = false;
+    } else if (kind < 0.9) {
+      k = 1;
+      sz = 0.75 + rand() * 0.6;
+      outer = false;
+    } else if (kind < 0.95) {
+      k = 2;
+      sz = 1.8 + rand() * 1.2;
+      outer = true;
+    } else if (kind < 0.98) {
+      k = 3;
+      sz = 2.0 + rand() * 1.2;
+      outer = true;
+    } else if (kind < 0.995) {
+      k = 4;
+      sz = 1.8 + rand() * 0.8;
+      outer = true;
+    } else {
+      k = 4;
+      sz = 3.4 + rand() * 1.2;
+      outer = true;
+    }
 
     let r;
     let angle;
-    if (roll < 0.55) {
+    if (outer) {
+      // 大颗粒贴在锥面最外层：一半沿螺旋分布，一半均匀撒在表面
+      r = radius * taper * (0.86 + 0.14 * rand());
+      angle = rand() < 0.5 ? t * turns * TAU + (rand() - 0.5) * 0.8 : rand() * TAU;
+    } else if (rand() < 0.55) {
       // 螺旋丝带：贴近锥面
       r = radius * taper * (0.72 + 0.2 * rand());
       angle = t * turns * TAU + (rand() - 0.5) * 0.45;
@@ -67,26 +101,6 @@ export function generateTreeLayout(count, opts) {
     scatter[i * 3 + 1] = baseY + height * 0.5 + u * shell * 0.55;
     scatter[i * 3 + 2] = Math.sin(phi) * s * shell;
 
-    // 颜色分组：亮叶 / 深叶 / 暖金灯 / 红饰 / 星芒
-    const kind = rand();
-    let k;
-    let sz;
-    if (kind < 0.55) {
-      k = 0;
-      sz = 0.7 + rand() * 0.55;
-    } else if (kind < 0.86) {
-      k = 1;
-      sz = 0.75 + rand() * 0.6;
-    } else if (kind < 0.94) {
-      k = 2;
-      sz = 1.7 + rand() * 0.9;
-    } else if (kind < 0.98) {
-      k = 3;
-      sz = 1.9 + rand() * 0.9;
-    } else {
-      k = 4;
-      sz = 1.5 + rand() * 0.8;
-    }
     tint[i] = k;
     size[i] = sz;
     phase[i] = rand();

@@ -67,16 +67,22 @@ export class Dust {
     const size = new Float32Array(count);
     const phase = new Float32Array(count);
 
+    const rMin = 1.6;
+    const rMax = 42;
+    const rMinSq = rMin * rMin;
+    const rMaxSq = rMax * rMax;
+
     for (let i = 0; i < count; i++) {
-      const floating = rand() < 0.18;
+      const floating = rand() < 0.1;
       let r;
       let y;
       if (floating) {
         r = 3 + 22 * rand();
         y = 0.5 + rand() * 9;
       } else {
-        r = 1.6 + 44 * Math.pow(rand(), 1.45);
-        y = 0.04 + Math.pow(rand(), 2) * 0.5;
+        // 按面积均匀分布，远处不会变稀，铺成一片平面
+        r = Math.sqrt(rMinSq + rand() * (rMaxSq - rMinSq));
+        y = 0.03 + Math.pow(rand(), 3) * 0.18;
       }
       const a = rand() * Math.PI * 2;
       positions[i * 3] = Math.cos(a) * r;

@@ -39,7 +39,7 @@ function start() {
   engine.setQuality(preset);
 
   const backdrop = new Backdrop(engine.scene, { starCount: preset.starCount, pixelRatio: engine.pixelRatio });
-  const dust = new Dust(engine.scene, { count: preset.dustCount, pixelRatio: engine.pixelRatio });
+  const dust = new Dust(engine.scene, { count: Math.round(preset.dustCount * (mobile ? 0.6 : 1)), pixelRatio: engine.pixelRatio });
   const bokeh = new Bokeh(engine.scene, { count: preset.bokehCount, pixelRatio: engine.pixelRatio });
   const tree = new Tree(engine.scene, { count: treeCount, tree: TREE, pixelRatio: engine.pixelRatio });
   const snow = new Snow(engine.scene, { count: preset.snowCount, pixelRatio: engine.pixelRatio });
