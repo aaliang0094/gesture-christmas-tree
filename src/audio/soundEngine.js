@@ -64,6 +64,7 @@ export class SoundEngine {
     this.beatCursor = 0;
     this.nextNoteTime = 0;
     this.hidden = false;
+    this.captureDest = null;
   }
 
   _ensure() {
@@ -104,6 +105,29 @@ export class SoundEngine {
     if (!this.ctx) return;
     if (hidden) this.ctx.suspend().catch(() => {});
     else this.ctx.resume().catch(() => {});
+  }
+
+  /** 开始采集主输出（音乐 + 音效），返回可加入录制流的音频 MediaStream */
+  beginCapture() {
+    const ctx = this._ensure();
+    if (!ctx) return null;
+    if (ctx.state === 'suspended' && !this.hidden) ctx.resume().catch(() => {});
+    if (!this.captureDest) {
+      this.captureDest = ctx.createMediaStreamDestination();
+      this.master.connect(this.captureDest);
+    }
+    return this.captureDest.stream;
+  }
+
+  /** 停止采集主输出 */
+  endCapture() {
+    if (!this.captureDest) return;
+    try {
+      this.master.disconnect(this.captureDest);
+    } catch {
+      /* 已断开 */
+    }
+    this.captureDest = null;
   }
 
   // ---------- 合成基础单元 ----------

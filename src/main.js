@@ -23,6 +23,7 @@ import { SoundEngine } from './audio/soundEngine.js';
 import { PhotoStore } from './storage/photoStore.js';
 import { PhotoPanel } from './ui/photoPanel.js';
 import { BlessingPanel } from './ui/blessingPanel.js';
+import { ShortVideoRecorder, canRecordVideo, formatDuration, saveBlob } from './media/shortVideo.js';
 import { loadBlessing, saveBlessing, sanitizeBlessing } from './storage/blessing.js';
 import { THEMES, THEME_ORDER, mixTheme } from './config/themes.js';
 import { TREE, QUALITY_PRESETS, pickInitialQuality } from './config/constants.js';
@@ -197,9 +198,16 @@ function start() {
     onStateChange: (s) => {
       showState = s;
       toolbar.setShowState(s);
+      if (s === 'idle' && videoSession) finishVideo();
     },
   });
   engine.add({ update: (dt) => show.update(dt) });
+  const stopShow = () => {
+    if (showState === 'counting') countdown.cancel();
+    if (showState === 'playing') show.stop();
+    showState = 'idle';
+    toolbar.setShowState('idle');
+  };
 
   // ---------- 声音：首次交互解锁 AudioContext，音乐偏好写入 localStorage ----------
   const MUSIC_KEY = 'gesture-tree-music';
@@ -511,6 +519,7 @@ function start() {
     onMode: setMode,
     onTheme: setTheme,
     onShow: handleShow,
+    onVideo: () => handleVideo(),
     onMusic: handleMusic,
     onPhotos: () => photoPanel.toggle(),
     onBlessing: () => blessingPanel.toggle(),
@@ -619,7 +628,7 @@ function start() {
   })();
 
   // ---------- 尺寸与可见性 ----------
-  window.addEventListener('resize', () => {
+  const syncSizes = () => {
     tree.setPixelRatio(engine.pixelRatio);
     snow.setPixelRatio(engine.pixelRatio);
     dust.setPixelRatio(engine.pixelRatio);
@@ -629,7 +638,143 @@ function start() {
     lake.resize(engine.width, engine.height, engine.pixelRatio);
     textParticles.setPixelRatio(engine.pixelRatio);
     controls.setAspect(engine.aspect);
-  });
+  };
+  window.addEventListener('resize', syncSizes);
+
+  // ---------- 短视频：切到 9:16 竖屏舞台，录制整场烟花秀（含音乐/音效）并自动下载 ----------
+  const videoHud = document.getElementById('video-hud');
+  const videoTimer = document.getElementById('video-timer');
+  const videoState = document.getElementById('video-state');
+  const videoStopBtn = document.getElementById('video-stop');
+  const VIDEO_MAX_PHOTOS = 5;
+  const VIDEO_MAX_SECONDS = 45;
+  const VIDEO_PRE_ROLL = 0.8;
+  let videoSession = null;
+
+  const restoreCamera = (cam) => {
+    controls.targetYaw = cam.yaw;
+    controls.targetPitch = cam.pitch;
+    controls.targetDistance = cam.distance;
+    controls.autoRotate = cam.autoRotate;
+  };
+
+  const finishVideo = async () => {
+    const s = videoSession;
+    if (!s || s.finishing) return;
+    s.finishing = true;
+    const elapsed = (performance.now() - s.startedAt) / 1000;
+    clearInterval(s.timerId);
+    clearTimeout(s.phaseTimer);
+    videoState.textContent = '正在生成视频…';
+    if (showState !== 'idle') stopShow();
+    // 多等几帧，确保最后一帧写入录制流
+    await new Promise((r) => setTimeout(r, 300));
+    let result = null;
+    try {
+      result = await s.recorder.stop();
+    } catch (err) {
+      console.warn('视频生成失败：', err);
+    }
+    sound.endCapture();
+    videoSession = null;
+    videoHud.classList.add('hidden');
+    document.body.classList.remove('recording');
+    engine.setPixelRatioOverride(0);
+    syncSizes();
+    restoreCamera(s.savedCam);
+    if (result && result.blob && result.blob.size > 0) {
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+      const base =
+        String(blessing.greeting || 'christmas-tree')
+          .trim()
+          .replace(/[\\/:*?"<>|\s]+/g, '-')
+          .slice(0, 24) || 'christmas-tree';
+      saveBlob(result.blob, `${base}-${stamp}.${result.extension}`);
+      photoPanel.toast(`短视频已生成（${formatDuration(elapsed)}），开始下载`);
+    } else {
+      photoPanel.toast('视频生成失败，请重试');
+    }
+  };
+
+  const handleVideo = async () => {
+    if (videoSession) {
+      finishVideo();
+      return;
+    }
+    if (!canRecordVideo()) {
+      photoPanel.toast('当前浏览器不支持视频录制，请使用新版 Chrome / Edge / Safari');
+      return;
+    }
+    if (!intro.done) intro.skip();
+    if (showState !== 'idle') stopShow();
+    if (photoWall.focusedId) photoWall.unfocus();
+    sound.unlock();
+    // 开场画面直接显示完整祝福文字，避免录制开头文字还在汇聚
+    textParticles.progress = 1;
+    textParticles.uniforms.uProgress.value = 1;
+
+    // 切到 9:16 竖屏舞台（画布变窄居中，界面隐藏）
+    document.body.classList.add('recording');
+    videoHud.classList.remove('hidden');
+    videoTimer.textContent = '00:00';
+    videoState.textContent = '准备中…';
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    const savedCam = {
+      yaw: controls.targetYaw,
+      pitch: controls.targetPitch,
+      distance: controls.targetDistance,
+      autoRotate: controls.autoRotate,
+    };
+    // 录制画布宽度约 1080，保证竖屏视频清晰
+    const cssWidth = canvas.clientWidth || 1;
+    engine.setPixelRatioOverride(Math.min(3, Math.max(1, 1080 / cssWidth)));
+    syncSizes();
+    controls.yaw = controls.targetYaw = 0;
+    controls.pitch = controls.targetPitch = 0.12;
+    // 略微拉远，竖屏里也能完整看到挂在树两侧的照片
+    controls.distance = controls.targetDistance = controls.baseDistance * 1.1;
+
+    let recorder;
+    try {
+      recorder = new ShortVideoRecorder(canvas, { audioStream: sound.beginCapture(), fps: 30 });
+      recorder.start();
+    } catch (err) {
+      console.warn('视频录制启动失败：', err);
+      sound.endCapture();
+      videoHud.classList.add('hidden');
+      document.body.classList.remove('recording');
+      engine.setPixelRatioOverride(0);
+      syncSizes();
+      restoreCamera(savedCam);
+      photoPanel.toast('无法启动视频录制：' + (err?.message || '未知错误'));
+      return;
+    }
+
+    const session = { recorder, savedCam, startedAt: performance.now(), timerId: 0, phaseTimer: 0, finishing: false };
+    videoSession = session;
+    videoState.textContent = '录制中';
+    session.timerId = setInterval(() => {
+      const sec = (performance.now() - session.startedAt) / 1000;
+      videoTimer.textContent = formatDuration(sec);
+      if (sec >= VIDEO_MAX_SECONDS) finishVideo();
+    }, 200);
+
+    // 先录 0.8 秒竖屏画面，再开演烟花秀（最多 5 张照片，控制视频时长）
+    const prepared = show.prepare(photoPanel.photos.slice(0, VIDEO_MAX_PHOTOS), blessing);
+    session.phaseTimer = setTimeout(async () => {
+      if (videoSession !== session) return;
+      try {
+        const { photoSamples, textSample } = await prepared;
+        if (videoSession !== session) return;
+        show.start({ photoSamples, textSample });
+      } catch (err) {
+        console.warn('短视频烟花秀启动失败：', err);
+        finishVideo();
+      }
+    }, VIDEO_PRE_ROLL * 1000);
+  };
+  videoStopBtn.addEventListener('click', () => finishVideo());
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) engine.pause();
@@ -639,7 +784,7 @@ function start() {
 
   engine.start();
   // 暴露调试句柄，方便在控制台查看状态
-  window.__tree = { engine, tree, controls, ripples, lake, fireworks, show, countdown, toolbar, sound, photoWall, photoStore, photoPanel, textParticles, blessingPanel, gestureMachine, intro, setMode, setTheme, qualityId };
+  window.__tree = { engine, tree, controls, ripples, lake, fireworks, show, countdown, toolbar, sound, photoWall, photoStore, photoPanel, textParticles, blessingPanel, gestureMachine, intro, handleVideo, finishVideo, setMode, setTheme, qualityId };
 }
 
 try {

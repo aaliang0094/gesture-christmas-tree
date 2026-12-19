@@ -250,7 +250,15 @@ export class TextParticles {
       this.uniforms.uProgress.value = this.progress;
     }
     // 始终面向相机（悬浮全息文字）
-    if (camera) this.points.quaternion.copy(camera.quaternion);
+    if (camera) {
+      this.points.quaternion.copy(camera.quaternion);
+      // 竖屏 / 窄屏时按相机可见宽度等比缩小（粒子尺寸同步缩小，避免叠加过曝），保证整行祝福语完整入镜
+      const dist = Math.max(1, camera.position.distanceTo(this.points.position));
+      const halfW = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * dist;
+      const fit = Math.min(1, (halfW * 2 * 0.84) / WORLD_WIDTH);
+      this.points.scale.setScalar(fit);
+      this.uniforms.uSize.value = 66 * Math.max(0.45, fit);
+    }
   }
 
   dispose() {

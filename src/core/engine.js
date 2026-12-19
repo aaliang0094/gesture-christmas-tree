@@ -15,6 +15,7 @@ export class Engine {
     this.running = false;
     this.elapsed = 0;
     this.quality = { maxDpr: 1.5, bloomScale: 0.5 };
+    this.pixelRatioOverride = 0; // > 0 时强制使用该像素比（竖屏视频录制用）
 
     try {
       this.renderer = new THREE.WebGLRenderer({
@@ -68,10 +69,18 @@ export class Engine {
     this.resize();
   }
 
+  setPixelRatioOverride(pr) {
+    this.pixelRatioOverride = pr;
+    this.resize();
+  }
+
   resize() {
     const width = this.canvas.clientWidth || window.innerWidth;
     const height = this.canvas.clientHeight || window.innerHeight;
-    const pr = Math.min(window.devicePixelRatio || 1, this.quality.maxDpr);
+    const pr =
+      this.pixelRatioOverride > 0
+        ? this.pixelRatioOverride
+        : Math.min(window.devicePixelRatio || 1, this.quality.maxDpr);
 
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(width, height, false);

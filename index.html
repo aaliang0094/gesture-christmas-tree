@@ -21,6 +21,13 @@
       <span id="countdown-num">3</span>
     </div>
 
+    <div id="video-hud" class="video-hud hidden" role="status" aria-live="polite">
+      <span class="video-dot" aria-hidden="true"></span>
+      <span id="video-timer" class="video-timer">00:00</span>
+      <span id="video-state" class="video-state">录制中</span>
+      <button id="video-stop" class="tool-btn" type="button">停止并保存</button>
+    </div>
+
     <div id="photo-modal" class="photo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="photo-modal-title">
       <div class="photo-panel">
         <header class="photo-panel-head">
@@ -97,6 +104,9 @@
         </button>
         <button id="btn-fwshow" class="tool-btn" type="button" title="照片与祝福文字烟花秀 (F)" aria-pressed="false">
           烟花秀
+        </button>
+        <button id="btn-video" class="tool-btn" type="button" title="录制 9:16 竖屏短视频（含烟花秀与音效，自动下载）(V)">
+          短视频
         </button>
         <button id="btn-music" class="tool-btn" type="button" title="播放/停止背景音乐 (M)" aria-pressed="false">
           音乐

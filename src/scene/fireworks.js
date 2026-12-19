@@ -203,7 +203,7 @@ export class Fireworks {
       const side = payload?.side || 0;
       tx = side ? side * halfW * (0.62 + r() * 0.26) : (r() - 0.5) * 2 * halfW * 0.92;
       tz = -5 + r() * 8;
-      ty = 8.0 + r() * 4.0;
+      ty = 7.6 + r() * 3.6;
       dur = 0.7 + r() * 0.25;
     }
     const style = payload?.style || AMBIENT_STYLES[Math.floor(r() * AMBIENT_STYLES.length)];

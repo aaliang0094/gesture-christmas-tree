@@ -312,7 +312,7 @@ body.intro .toolbar {
   line-height: 1.6;
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1200px) {
   .hint {
     display: none;
   }
@@ -681,4 +681,92 @@ body.ui-hidden .hand-reticle {
 .blessing-field input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+
+/* ---------- 竖屏短视频录制 ---------- */
+body.recording {
+  background: #02030a;
+}
+
+body.recording::after {
+  display: none;
+}
+
+body.recording #scene {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: auto;
+  height: min(calc(100vh - 28px), calc((100vw - 28px) * 16 / 9));
+  aspect-ratio: 9 / 16;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+body.recording .topbar,
+body.recording .hint,
+body.recording .toolbar,
+body.recording #btn-show {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.video-hud {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  color: var(--text);
+}
+
+.video-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5252;
+  box-shadow: 0 0 10px #ff5252;
+  animation: video-dot-pulse 1s ease-in-out infinite;
+}
+
+@keyframes video-dot-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.video-timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
+  letter-spacing: 0.06em;
+}
+
+.video-state {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.video-hud .tool-btn {
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-dot {
+    animation: none;
+  }
 }
