@@ -94,6 +94,7 @@ function start() {
   const setMode = (next) => {
     mode = next;
     tree.setMorphTarget(next === 'scatter' ? 1 : 0);
+    topStar.setMorphTarget(next === 'scatter' ? 1 : 0);
     toolbar.setMode(next);
   };
   const setTheme = (id) => {

@@ -73,12 +73,13 @@ export class Dust {
     const rMaxSq = rMax * rMax;
 
     for (let i = 0; i < count; i++) {
-      const floating = rand() < 0.1;
+      const floating = rand() < 0.16;
       let r;
       let y;
       if (floating) {
-        r = 3 + 22 * rand();
-        y = 0.5 + rand() * 9;
+        // 漂浮在树外围空中
+        r = 3.5 + 24 * rand();
+        y = 0.5 + rand() * 11;
       } else {
         // 按面积均匀分布，远处不会变稀，铺成一片平面
         r = Math.sqrt(rMinSq + rand() * (rMaxSq - rMinSq));
@@ -89,19 +90,31 @@ export class Dust {
       positions[i * 3 + 1] = y;
       positions[i * 3 + 2] = Math.sin(a) * r;
 
+      // 大小分四档：细小星尘 → 中等 → 大颗粒 → 少量超大光点
+      const tier = rand();
+      let sz;
+      if (tier < 0.42) {
+        sz = 0.4 + rand() * 0.55;
+      } else if (tier < 0.72) {
+        sz = 0.95 + rand() * 0.85;
+      } else if (tier < 0.92) {
+        sz = 1.9 + rand() * 1.3;
+      } else {
+        sz = (floating ? 3.2 : 2.6) + rand() * 1.9;
+      }
+      size[i] = sz;
+
       const kind = rand();
-      if (kind < 0.46) {
+      if (kind < 0.34) {
         tint[i] = 2; // 暖金
-        size[i] = 0.6 + rand() * 0.7;
-      } else if (kind < 0.78) {
+      } else if (kind < 0.64) {
         tint[i] = 0; // 亮叶色
-        size[i] = 0.55 + rand() * 0.65;
-      } else if (kind < 0.93) {
+      } else if (kind < 0.82) {
         tint[i] = 1; // 深叶色
-        size[i] = 0.6 + rand() * 0.6;
+      } else if (kind < 0.93) {
+        tint[i] = 3; // 红饰点缀
       } else {
         tint[i] = 4; // 星芒高光
-        size[i] = 1.3 + rand() * 1.1;
       }
       phase[i] = rand();
     }

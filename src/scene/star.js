@@ -72,7 +72,12 @@ export class TopStar {
         blending: THREE.AdditiveBlending,
       })
     );
-    this.sprite.position.set(0, TREE.baseY + TREE.height + 0.5, 0);
+    // 树顶位置与星云中心位置：散开时顶星会平滑移到星云中心
+    this.topY = TREE.baseY + TREE.height + 0.5;
+    this.centerY = TREE.baseY + TREE.height * 0.5;
+    this.morph = 0;
+    this.morphTarget = 0;
+    this.sprite.position.set(0, this.topY, 0);
     this.baseScale = 2.6;
     this.sprite.scale.set(this.baseScale, this.baseScale, 1);
     scene.add(this.sprite);
@@ -97,9 +102,21 @@ export class TopStar {
     this.ground.material.color.setRGB(...theme.haze);
   }
 
+  /** 0 = 树顶，1 = 星云中心 */
+  setMorphTarget(value) {
+    this.morphTarget = value;
+  }
+
   update(dt, time) {
+    const k = 1 - Math.exp(-dt * 3.2);
+    this.morph += (this.morphTarget - this.morph) * k;
+    if (Math.abs(this.morphTarget - this.morph) < 0.001) this.morph = this.morphTarget;
+    const m = this.morph * this.morph * (3 - 2 * this.morph);
+    this.sprite.position.y = this.topY + (this.centerY - this.topY) * m;
+
     const pulse = 0.92 + 0.08 * Math.sin(time * 2.1);
-    this.sprite.scale.set(this.baseScale * pulse, this.baseScale * pulse, 1);
+    const scale = this.baseScale * (1 + 0.12 * m) * pulse;
+    this.sprite.scale.set(scale, scale, 1);
     this.sprite.material.rotation = Math.sin(time * 0.35) * 0.08;
   }
 
