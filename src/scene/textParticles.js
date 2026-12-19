@@ -98,7 +98,7 @@ export class TextParticles {
   setPalette(palette) {
     // 主祝福语用星芒高光色，署名用暖金色
     this.uniforms.uColorA.value.set(...palette[4]).multiplyScalar(1.18);
-    this.uniforms.uColorB.value.set(...palette[2]).multiplyScalar(1.15);
+    this.uniforms.uColorB.value.set(...palette[2]).multiplyScalar(1.3);
   }
 
   setPixelRatio(pr) {
@@ -128,7 +128,7 @@ export class TextParticles {
     return size;
   }
 
-  _rasterize(text, fontSize, maxPoints) {
+  _rasterize(text, fontSize, maxPoints, step = 3) {
     const pad = 24;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
@@ -148,7 +148,7 @@ export class TextParticles {
     const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const mask = new Uint8Array(canvas.width * canvas.height);
     for (let i = 0, j = 3; i < mask.length; i++, j += 4) mask[i] = data[j];
-    return sampleMask(mask, canvas.width, canvas.height, { step: 3, threshold: 140, maxPoints });
+    return sampleMask(mask, canvas.width, canvas.height, { step, threshold: 135, maxPoints });
   }
 
   _rebuild(message, from) {
@@ -164,7 +164,7 @@ export class TextParticles {
     if (sig) {
       const line = `—— ${sig}`;
       const size = this._fitFontSize(line, 66, 26);
-      const raster = this._rasterize(line, size, 1200);
+      const raster = this._rasterize(line, size, 1400, 2);
       if (raster.count > 0) parts.push({ raster, tint: 1 });
     }
 
@@ -181,6 +181,8 @@ export class TextParticles {
     const gap = 0.2;
     const heights = parts.map((p) => p.raster.height * scale);
     const totalH = heights.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
+    // 固定底边高度：有署名时整体上移，避免压到底部工具栏
+    this.points.position.y = 1.55 + totalH / 2;
 
     let total = 0;
     for (const p of parts) total += p.raster.count;
@@ -218,7 +220,7 @@ export class TextParticles {
 
         delay[cursor] = rand();
         phase[cursor] = rand();
-        size[cursor] = partTint === 0 ? 0.75 + rand() * 0.7 : 0.8 + rand() * 0.55;
+        size[cursor] = partTint === 0 ? 0.75 + rand() * 0.7 : 0.9 + rand() * 0.6;
         tint[cursor] = partTint;
         cursor++;
       }

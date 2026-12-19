@@ -206,7 +206,7 @@ export class Fireworks {
       // 造型烟花：爆点在画面中央偏上的天空，保证完整入镜
       tx = (r() - 0.5) * 5.5;
       tz = -1.0 + r() * 2.5;
-      ty = payload.type === 'text' ? 10.4 + r() * 0.3 : 9.5 + r() * 0.4;
+      ty = payload.type === 'text' ? 10.5 + r() * 0.2 : 9.5 + r() * 0.4;
       dur = 0.85 + r() * 0.15;
     } else {
       // 爆炸高度控制在画面可见天空范围内（约 y 8.5–13.5）
@@ -234,7 +234,7 @@ export class Fireworks {
   /**
    * 造型爆炸：粒子先排列成采样图案（照片/文字），停留 hold 秒后向外爆散下坠
    */
-  _explodeFormation(x, y, z, sample, hold, scatter) {
+  _explodeFormation(x, y, z, sample, hold, scatter, dotSize = 2.3) {
     this.onExplode?.();
     const r = this.rand;
     for (let k = 0; k < 8; k++) {
@@ -244,7 +244,13 @@ export class Fireworks {
         this.star, 0.35, 5 + r() * 3, 2.4, -0.4, 1.8
       );
     }
-    const S = Math.min(4.2 / Math.max(0.05, sample.halfW), 2.2 / Math.max(0.05, sample.halfH));
+    // 按相机宽高比限制图案宽度，避免竖屏手机两侧被裁掉
+    const aspect = this.camera?.aspect || 1.6;
+    const widthCap = Math.min(4.6, 6.1 * aspect);
+    const S = Math.min(
+      widthCap / Math.max(0.05, sample.halfW),
+      2.3 / Math.max(0.05, sample.halfH)
+    );
 
     // 图案平面始终面向当前相机（取相机世界矩阵的右/上/前方向），避免相机转到侧面时变成一条线
     let rx = 1, ry = 0, rz = 0;
@@ -277,7 +283,7 @@ export class Fireworks {
         y + ry * px + uy * py,
         z + rz * px + uz * py,
         0, 0, 0,
-        color, life, 2.3 + r() * 1.2,
+        color, life, dotSize + r() * 1.0,
         0, 0, 0.9,
         hold + r() * 0.12,
         outVel
@@ -354,9 +360,9 @@ export class Fireworks {
 
       if (p >= 1) {
         if (rk.type === 'photo' && rk.sample) {
-          this._explodeFormation(rk.tx, rk.ty, rk.tz, rk.sample, 1.0, 4.8);
+          this._explodeFormation(rk.tx, rk.ty, rk.tz, rk.sample, 1.0, 4.8, 2.3);
         } else if (rk.type === 'text' && rk.sample) {
-          this._explodeFormation(rk.tx, rk.ty, rk.tz, rk.sample, 2.1, 4.2);
+          this._explodeFormation(rk.tx, rk.ty, rk.tz, rk.sample, 2.2, 4.2, 1.7);
         } else {
           this._explode(rk.tx, rk.ty, rk.tz);
         }
@@ -380,7 +386,7 @@ export class Fireworks {
       if (this.hold[i] > 0) {
         this.hold[i] -= dt;
         if (this.hold[i] > 0) {
-          this.alphas[i] = 0.95;
+          this.alphas[i] = 0.92;
           this.sizes[i] = this.baseSize[i] * (0.85 + 0.15 * Math.sin(this.time * 8 + i * 1.7));
           continue;
         }
