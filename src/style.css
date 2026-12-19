@@ -65,6 +65,7 @@ body::after {
   text-align: left;
   pointer-events: none;
   user-select: none;
+  transition: opacity 0.6s ease;
 }
 
 .eyebrow {
@@ -102,34 +103,33 @@ body::after {
 
 .hint {
   position: absolute;
-  left: 50%;
-  bottom: 86px;
-  transform: translateX(-50%);
+  right: clamp(16px, 2.4vw, 34px);
+  bottom: clamp(28px, 5vh, 46px);
   font-size: 0.76rem;
   letter-spacing: 0.14em;
   color: rgba(255, 255, 255, 0.5);
   white-space: nowrap;
   user-select: none;
   pointer-events: none;
+  transition: opacity 0.6s ease;
 }
 
 .toolbar {
   position: absolute;
-  left: 50%;
+  left: clamp(16px, 2.4vw, 34px);
   bottom: clamp(16px, 3.4vh, 30px);
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  max-width: calc(100vw - 24px);
+  max-width: calc(100vw - 32px);
   border-radius: 999px;
   background: var(--panel);
   border: 1px solid var(--panel-border);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity 0.6s ease, transform 0.6s ease;
 }
 
 .tool-btn {
@@ -247,7 +247,44 @@ body.ui-hidden .toolbar {
 }
 
 body.ui-hidden .toolbar {
-  transform: translateX(-50%) translateY(12px);
+  transform: translateY(12px);
+}
+
+/* ---------- 开场动画 ---------- */
+#intro-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: #02030a;
+  opacity: 0;
+  display: none;
+}
+
+body.intro #intro-veil {
+  display: block;
+  animation: intro-veil-out 1.5s ease 0.15s both;
+}
+
+@keyframes intro-veil-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+body.intro .topbar,
+body.intro .hint,
+body.intro .toolbar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+body.intro .toolbar {
+  transform: translateY(14px);
 }
 
 .error-overlay {
@@ -275,6 +312,12 @@ body.ui-hidden .toolbar {
   line-height: 1.6;
 }
 
+@media (max-width: 1120px) {
+  .hint {
+    display: none;
+  }
+}
+
 @media (max-width: 720px) {
   .topbar {
     left: 50%;
@@ -288,7 +331,7 @@ body.ui-hidden .toolbar {
     gap: 6px;
     padding: 6px 8px;
     flex-wrap: wrap;
-    justify-content: center;
+    justify-content: flex-start;
     row-gap: 6px;
     border-radius: 22px;
   }
@@ -309,10 +352,16 @@ body.ui-hidden .toolbar {
 
 @media (prefers-reduced-motion: reduce) {
   .brand,
+  .topbar,
+  .hint,
   .toolbar,
   .tool-btn,
   .theme-swatch {
     transition: none;
+  }
+
+  #intro-veil {
+    display: none !important;
   }
 }
 

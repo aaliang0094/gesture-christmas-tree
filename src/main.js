@@ -60,7 +60,11 @@ function start() {
     pixelRatio: engine.pixelRatio,
     rippleUniforms: ripples.uniforms,
   });
-  const backdrop = new Backdrop(engine.scene, { starCount: preset.starCount, pixelRatio: engine.pixelRatio });
+  const backdrop = new Backdrop(engine.scene, {
+    starCount: preset.starCount,
+    pixelRatio: engine.pixelRatio,
+    camera: engine.camera,
+  });
   const dust = new Dust(engine.scene, {
     count: Math.round(preset.dustCount * (mobile ? 0.6 : 1)),
     pixelRatio: engine.pixelRatio,
@@ -552,6 +556,104 @@ function start() {
     },
   });
 
+  // ---------- 开场动画：星云汇聚成树 + 镜头推近 + 顶星点亮 + 湖面涟漪 ----------
+  const intro = (() => {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const DURATION = 3.2;
+    const CONVERGE_START = 0.35;
+    const CONVERGE_END = 2.35;
+    const STAR_START = 1.85;
+    const STAR_SPAN = 0.55;
+    let time = 0;
+    let done = false;
+    let autoRotateBefore = true;
+    let rippleA = false;
+    let rippleB = false;
+
+    const clamp01 = (v) => Math.min(1, Math.max(0, v));
+    const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const easeOutBack = (t) => {
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
+
+    const finish = () => {
+      if (done) return;
+      done = true;
+      tree.morph = 0;
+      tree.morphTarget = mode === 'scatter' ? 1 : 0;
+      tree.uniforms.uMorph.value = tree.morph;
+      topStar.grow = 1;
+      controls.targetYaw = 0;
+      controls.targetPitch = 0.12;
+      controls.targetDistance = controls.baseDistance;
+      controls.autoRotate = autoRotateBefore;
+      document.body.classList.remove('intro');
+      window.removeEventListener('pointerdown', finish, true);
+      window.removeEventListener('keydown', finish, true);
+    };
+
+    const begin = () => {
+      autoRotateBefore = controls.autoRotate;
+      controls.autoRotate = false;
+      document.body.classList.add('intro');
+      tree.morph = 1;
+      tree.morphTarget = 1;
+      tree.uniforms.uMorph.value = 1;
+      topStar.grow = 0;
+      controls.yaw = controls.targetYaw = -0.55;
+      controls.pitch = controls.targetPitch = 0.34;
+      controls.distance = controls.targetDistance = controls.baseDistance * 1.55;
+      window.addEventListener('pointerdown', finish, true);
+      window.addEventListener('keydown', finish, true);
+
+      engine.add({
+        update(dt) {
+          if (done) return;
+          time += dt;
+          const camK = easeInOut(clamp01(time / 2.7));
+          controls.targetYaw = -0.55 * (1 - camK);
+          controls.targetPitch = 0.12 + 0.22 * (1 - camK);
+          controls.targetDistance = controls.baseDistance * (1 + 0.55 * (1 - camK));
+
+          const p = easeInOut(clamp01((time - CONVERGE_START) / (CONVERGE_END - CONVERGE_START)));
+          tree.morph = 1 - p;
+          tree.morphTarget = tree.morph;
+          tree.uniforms.uMorph.value = tree.morph;
+
+          const s = clamp01((time - STAR_START) / STAR_SPAN);
+          topStar.grow = s <= 0 ? 0 : Math.max(0, easeOutBack(s));
+
+          // 祝福文字等树聚拢成形后再开始汇聚，避免开场镜头里抢戏
+          if (time < CONVERGE_END + 0.2) {
+            textParticles.progress = 0;
+            textParticles.uniforms.uProgress.value = 0;
+          }
+
+          // 树聚拢成形的瞬间，湖面荡开两圈涟漪
+          if (!rippleA && time >= CONVERGE_END) {
+            rippleA = true;
+            ripples.spawn(new THREE.Vector3(0, 0.7, 0), 1);
+          }
+          if (!rippleB && time >= CONVERGE_END + 0.3) {
+            rippleB = true;
+            ripples.spawn(new THREE.Vector3(0, 0.5, 0), 0.8);
+          }
+          if (time >= DURATION) finish();
+        },
+      });
+    };
+
+    if (reduceMotion) {
+      done = true;
+      document.body.classList.remove('intro');
+    } else {
+      begin();
+    }
+    return { skip: finish, get done() { return done; } };
+  })();
+
   // ---------- 尺寸与可见性 ----------
   window.addEventListener('resize', () => {
     tree.setPixelRatio(engine.pixelRatio);
@@ -573,7 +675,7 @@ function start() {
 
   engine.start();
   // 暴露调试句柄，方便在控制台查看状态
-  window.__tree = { engine, tree, controls, ripples, lake, fireworks, show, countdown, toolbar, sound, photoWall, photoStore, photoPanel, textParticles, blessingPanel, gestureMachine, setMode, setTheme, qualityId };
+  window.__tree = { engine, tree, controls, ripples, lake, fireworks, show, countdown, toolbar, sound, photoWall, photoStore, photoPanel, textParticles, blessingPanel, gestureMachine, intro, setMode, setTheme, qualityId };
 }
 
 try {

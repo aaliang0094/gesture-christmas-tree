@@ -66,7 +66,7 @@ const vertexShader = /* glsl */ `
     col = mix(col, uColor3, step(2.5, aTint));
     col = mix(col, uColor4, step(3.5, aTint));
 
-    vColor = col * (0.78 + 0.28 * twinkle) * (1.0 + rippleGlow * 1.6);
+    vColor = col * (0.82 + 0.28 * twinkle) * (1.0 + rippleGlow * 1.6);
     vAlpha = mix(1.0, 0.92, m);
   }
 `;
@@ -104,7 +104,7 @@ export class Tree {
     this.uniforms = {
       uTime: { value: 0 },
       uMorph: { value: 0 },
-      uSize: { value: 48 },
+      uSize: { value: 54 },
       uPixelRatio: { value: pixelRatio },
       uColor0: { value: new THREE.Vector3(1, 1, 1) },
       uColor1: { value: new THREE.Vector3(1, 1, 1) },

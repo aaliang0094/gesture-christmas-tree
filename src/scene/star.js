@@ -78,7 +78,8 @@ export class TopStar {
     this.morph = 0;
     this.morphTarget = 0;
     this.sprite.position.set(0, this.topY, 0);
-    this.baseScale = 2.6;
+    this.baseScale = 2.9;
+    this.grow = 1; // 开场动画用：0 隐藏 → 1 完全出现（带回弹）
     this.sprite.scale.set(this.baseScale, this.baseScale, 1);
     scene.add(this.sprite);
 
@@ -115,7 +116,7 @@ export class TopStar {
     this.sprite.position.y = this.topY + (this.centerY - this.topY) * m;
 
     const pulse = 0.92 + 0.08 * Math.sin(time * 2.1);
-    const scale = this.baseScale * (1 + 0.12 * m) * pulse;
+    const scale = this.baseScale * (1 + 0.12 * m) * pulse * this.grow;
     this.sprite.scale.set(scale, scale, 1);
     this.sprite.material.rotation = Math.sin(time * 0.35) * 0.08;
   }

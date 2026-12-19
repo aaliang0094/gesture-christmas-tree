@@ -18,6 +18,8 @@ const skyFragment = /* glsl */ `
   uniform vec3 uAuroraA;
   uniform vec3 uAuroraB;
   uniform float uTime;
+  uniform float uViewAz;
+  uniform float uViewHalf;
   varying vec3 vPos;
 
   float hash(vec3 p) {
@@ -123,6 +125,7 @@ const skyFragment = /* glsl */ `
   void main() {
     vec3 dir = normalize(vPos);
     float h = dir.y;
+    float az = atan(dir.x, -dir.z);
 
     // 基础夜空渐变
     vec3 col = mix(uBottom, uTop, smoothstep(-0.25, 0.7, h));
@@ -131,6 +134,14 @@ const skyFragment = /* glsl */ `
     float horizon = exp(-abs(h - 0.02) * 8.0);
     col += uHaze * horizon * 0.32;
 
+    // 取景暗区：镜头正前方（圣诞树身后）压暗星云与极光，让前景的树跳出来；
+    // 宽度跟随屏幕水平视角，竖屏时只留中心一小块渐暗
+    float dAz = az - uViewAz;
+    dAz = atan(sin(dAz), cos(dAz));
+    float focus = smoothstep(uViewHalf * 0.95, uViewHalf * 0.4, abs(dAz))
+                * smoothstep(0.0, 0.06, h) * smoothstep(0.52, 0.3, h);
+    float sceneDim = mix(1.0, 0.28, focus);
+
     // 缓慢漂移的星云云团
     vec3 q = dir * 2.4 + vec3(uTime * 0.008, 0.0, uTime * 0.005);
     float n1 = fbm(q + vec3(0.0, 1.0, 0.0));
@@ -138,15 +149,14 @@ const skyFragment = /* glsl */ `
     float skyMask = smoothstep(-0.08, 0.5, h);
     float cloudA = smoothstep(0.44, 0.86, n1) * skyMask;
     float cloudB = smoothstep(0.46, 0.9, n2) * skyMask;
-    col += uNebulaA * cloudA * 0.5 + uNebulaB * cloudB * 0.45;
+    col += (uNebulaA * cloudA * 0.5 + uNebulaB * cloudB * 0.45) * sceneDim;
 
     // 极光：三层高度错落的幕帘叠加，底青绿、高处过渡为主题高光色
-    float az = atan(dir.x, -dir.z);
     float a1 = auroraCurtain(az, h, uTime, 0.0, 0.075, 4.8, 0.05);
     float a2 = auroraCurtain(az, h, uTime * 1.08, 2.7, 0.14, 6.0, 0.04);
     float a3 = auroraCurtain(az, h, uTime * 0.92, 5.9, 0.215, 7.2, 0.032);
-    vec3 auroraCol = mix(uAuroraA * 2.3, uAuroraB * 1.9, smoothstep(0.07, 0.4, h));
-    col += auroraCol * (a1 + a2 * 0.64 + a3 * 0.42);
+    vec3 auroraCol = mix(uAuroraA * 2.05, uAuroraB * 1.7, smoothstep(0.07, 0.4, h));
+    col += auroraCol * (a1 + a2 * 0.64 + a3 * 0.42) * sceneDim;
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -181,7 +191,8 @@ const TAU = Math.PI * 2;
 
 /** 夜空：渐变穹顶 + 星云 + 极光 + 分层闪烁星空 */
 export class Backdrop {
-  constructor(scene, { starCount = 1000, pixelRatio = 1 } = {}) {
+  constructor(scene, { starCount = 1000, pixelRatio = 1, camera = null } = {}) {
+    this.camera = camera;
     this.uniforms = {
       uTop: { value: new THREE.Vector3(0.003, 0.006, 0.014) },
       uBottom: { value: new THREE.Vector3(0.01, 0.026, 0.02) },
@@ -191,6 +202,8 @@ export class Backdrop {
       uAuroraA: { value: new THREE.Vector3(0.04, 0.2, 0.14) },
       uAuroraB: { value: new THREE.Vector3(0.16, 0.1, 0.03) },
       uTime: { value: 0 },
+      uViewAz: { value: 0 },
+      uViewHalf: { value: 0.6 },
     };
     this.sky = new THREE.Mesh(
       new THREE.SphereGeometry(160, 48, 24),
@@ -304,6 +317,11 @@ export class Backdrop {
     this.uniforms.uTime.value = time;
     this.starUniforms.uTime.value = time;
     this.stars.rotation.y += dt * 0.006;
+    if (this.camera) {
+      const cam = this.camera;
+      this.uniforms.uViewAz.value = Math.atan2(-cam.position.x, cam.position.z);
+      this.uniforms.uViewHalf.value = Math.atan(Math.tan((cam.fov * Math.PI) / 360) * cam.aspect);
+    }
   }
 
   dispose() {
