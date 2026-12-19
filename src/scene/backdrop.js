@@ -50,18 +50,39 @@ const skyFragment = /* glsl */ `
     return v;
   }
 
-  // 极光幕帘：起伏的底边 + 垂直光柱条纹
-  float auroraLayer(vec3 dir, float time, float seed) {
-    float x = dir.x * 2.6 + dir.z * 1.5;
-    float wave = sin(x * 1.5 + seed + time * 0.05) * 0.5
-               + sin(x * 2.8 - time * 0.035 + seed * 2.3) * 0.25;
-    float center = 0.16 + 0.05 * wave;
-    float h = dir.y;
-    float lower = smoothstep(center - 0.08, center + 0.02, h);
-    float upper = smoothstep(center + 0.26, center + 0.04, h);
-    float vert = lower * upper;
-    float rays = noise(vec3(x * 7.0 + seed * 13.0, h * 2.5 - time * 0.22, time * 0.06 + seed * 4.0));
-    return vert * (0.15 + 0.85 * smoothstep(0.35, 0.95, rays));
+  // 极光幕帘：锐利下边缘 + 参差不齐的垂直光柱幕帘。
+  // 全部用多频正弦叠加生成，避免 3D 值噪声在球面上出现方格状色块。
+  float auroraBand(vec3 dir, float time, float seed, float baseEl, float freq) {
+    float az = atan(dir.x, -dir.z);
+    float el = dir.y;
+
+    float wave = sin(az * freq + time * 0.06 + seed) * 0.55
+               + sin(az * freq * 2.17 - time * 0.045 + seed * 2.3) * 0.28
+               + sin(az * freq * 3.9 + time * 0.03 + seed * 4.7) * 0.17;
+    float base = baseEl + wave * 0.05;
+
+    float d = el - base;
+    float lower = smoothstep(-0.012, 0.004, d);   // 清晰的幕帘底边
+
+    // 垂直光柱：四个不可公度高频正弦叠加，形成细密、粗细不一的竖条
+    float r1 = sin(az * 26.0 + seed * 5.0 + time * 0.1 + wave * 2.2);
+    float r2 = sin(az * 43.0 + seed * 9.0 - time * 0.07 + wave * 3.1);
+    float r3 = sin(az * 71.0 + seed * 13.0 + time * 0.05);
+    float r4 = sin(az * 113.0 + seed * 17.0 - time * 0.04 + wave * 4.0);
+    float rayNoise = 0.5 + 0.5 * (r1 * 0.4 + r2 * 0.3 + r3 * 0.2 + r4 * 0.1);
+    float rays = smoothstep(0.22, 0.78, rayNoise);
+
+    // 亮柱向上延伸得更高、暗柱更快消失 → 形成参差的幕帘顶部
+    float upper = exp(-max(d, 0.0) * mix(13.0, 4.0, rays));
+    float curtain = lower * upper * (0.12 + 0.88 * rays);
+
+    // 幕帘底部亮边
+    float core = (1.0 - smoothstep(0.0, 0.008, abs(d))) * 0.35 * (0.35 + 0.65 * rays);
+
+    // 沿幕帘方向的明暗段落
+    float clump = 0.45 + 0.55 * (0.5 + 0.5 * sin(az * 2.1 + seed * 2.0 + time * 0.04 + wave * 1.3));
+
+    return (curtain + core * lower) * clump;
   }
 
   void main() {
@@ -84,11 +105,12 @@ const skyFragment = /* glsl */ `
     float cloudB = smoothstep(0.46, 0.9, n2) * skyMask;
     col += uNebulaA * cloudA * 0.5 + uNebulaB * cloudB * 0.45;
 
-    // 极光：前后两层幕帘叠加，底青绿、顶渐变为主题高光色
-    float a1 = auroraLayer(dir, uTime, 0.0);
-    float a2 = auroraLayer(dir + vec3(0.35, 0.0, -0.2), uTime * 1.15, 3.7);
-    vec3 auroraCol = mix(uAuroraA, uAuroraB, smoothstep(0.12, 0.56, h));
-    col += auroraCol * (a1 + a2 * 0.65) * 0.75;
+    // 极光：三层高度错落的幕帘叠加，底青绿、高处渐变为主题高光色
+    float a1 = auroraBand(dir, uTime, 0.0, 0.15, 1.5);
+    float a2 = auroraBand(dir, uTime * 1.1, 3.7, 0.23, 2.2);
+    float a3 = auroraBand(dir, uTime * 0.9, 7.1, 0.31, 3.0);
+    vec3 auroraCol = mix(uAuroraA, uAuroraB, smoothstep(0.15, 0.46, h));
+    col += auroraCol * (a1 + a2 * 0.7 + a3 * 0.5) * 0.9;
 
     gl_FragColor = vec4(col, 1.0);
   }
