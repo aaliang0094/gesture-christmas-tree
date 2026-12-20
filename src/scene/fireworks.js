@@ -66,6 +66,9 @@ export class Fireworks {
     this.fadePow = new Float32Array(MAX);
     this.hold = new Float32Array(MAX);
     this.outVel = new Float32Array(MAX * 3);
+    this.follow = new Uint8Array(MAX);
+    this.localX = new Float32Array(MAX);
+    this.localY = new Float32Array(MAX);
     this.cursor = 0;
 
     const geo = new THREE.BufferGeometry();
@@ -137,6 +140,7 @@ export class Fireworks {
     this.gravity[i] = gravity;
     this.fadePow[i] = fadePow;
     this.hold[i] = hold;
+    this.follow[i] = 0;
     if (outVel) {
       this.outVel[i3] = outVel[0];
       this.outVel[i3 + 1] = outVel[1];
@@ -147,6 +151,7 @@ export class Fireworks {
       this.outVel[i3 + 2] = 0;
     }
     this.colorAttr.needsUpdate = true;
+    return i;
   }
 
   _pickColor() {
@@ -182,6 +187,18 @@ export class Fireworks {
     this._launchRocket({ type: 'text', sample });
   }
 
+  /** 祝福语压轴的爆点：沿相机视线方向、树前方，始终落在画面正中央 */
+  _centeredFormationPoint() {
+    const cam = this.camera;
+    if (!cam) return null;
+    cam.updateMatrixWorld();
+    const e = cam.matrixWorld.elements;
+    const p = cam.position;
+    const distToCenter = Math.hypot(p.x, p.y - 5.6, p.z);
+    const d = Math.max(6, distToCenter * 0.62);
+    return { x: p.x - e[8] * d, y: p.y - e[9] * d, z: p.z - e[10] * d };
+  }
+
   _launchRocket(payload = null) {
     const r = this.rand;
     const isFormation = Boolean(payload && payload.sample && payload.sample.count > 0);
@@ -191,11 +208,25 @@ export class Fireworks {
     let tz;
     let dur;
     if (isFormation) {
-      // 造型烟花：爆点在画面中央偏上的天空，横屏居中略偏，竖屏收拢在画面中间
-      const spread = Math.min(2.75, 1.8 * aspect);
-      tx = (r() - 0.5) * 2 * spread;
-      tz = -1.0 + r() * 2.5;
-      ty = payload.type === 'text' ? 10.5 + r() * 0.2 : 9.5 + r() * 0.4;
+      if (payload.type === 'text') {
+        // 祝福语压轴：放到镜头正中央（沿相机视线方向、树前方），避免顶部被顶星和标题挡住
+        const c = this._centeredFormationPoint();
+        if (c) {
+          tx = c.x;
+          ty = c.y;
+          tz = c.z;
+        } else {
+          tx = 0;
+          ty = 10.5;
+          tz = 0;
+        }
+      } else {
+        // 造型烟花：爆点在画面中央偏上的天空，横屏居中略偏，竖屏收拢在画面中间
+        const spread = Math.min(2.75, 1.8 * aspect);
+        tx = (r() - 0.5) * 2 * spread;
+        tz = -1.0 + r() * 2.5;
+        ty = 9.5 + r() * 0.4;
+      }
       dur = 0.85 + r() * 0.15;
     } else {
       // 爆炸高度控制在画面可见天空范围内（约 y 8.5–13.5），横向范围跟随屏幕宽度
@@ -227,7 +258,7 @@ export class Fireworks {
   /**
    * 造型爆炸：粒子先排列成采样图案（照片/文字），停留 hold 秒后向外爆散下坠
    */
-  _explodeFormation(x, y, z, sample, hold, scatter, dotSize = 2.3) {
+  _explodeFormation(x, y, z, sample, hold, scatter, dotSize = 2.3, followCenter = false) {
     this.onExplode?.();
     const r = this.rand;
     for (let k = 0; k < 8; k++) {
@@ -237,13 +268,22 @@ export class Fireworks {
         this.star, 0.35, 5 + r() * 3, 2.4, -0.4, 1.8
       );
     }
-    // 按相机宽高比限制图案宽度，避免竖屏手机两侧被裁掉
+    // 按相机宽高比和实际距离限制图案尺寸，避免竖屏或近距离时两侧被裁掉
     const aspect = this.camera?.aspect || 1.6;
-    const widthCap = Math.min(4.6, 6.1 * aspect);
+    let widthCap = Math.min(4.6, 6.1 * aspect);
+    let heightCap = 2.3;
+    if (this.camera) {
+      const tanV = Math.tan((this.camera.fov * Math.PI) / 360);
+      const dist = Math.hypot(this.camera.position.x - x, this.camera.position.y - y, this.camera.position.z - z);
+      widthCap = Math.min(widthCap, tanV * aspect * dist * 0.55);
+      heightCap = Math.min(heightCap, tanV * dist * 0.3);
+    }
     const S = Math.min(
       widthCap / Math.max(0.05, sample.halfW),
-      2.3 / Math.max(0.05, sample.halfH)
+      heightCap / Math.max(0.05, sample.halfH)
     );
+    // 祝福语在窄屏 / 竖屏下整体缩小，粒子同步缩小，避免叠加成一片白光
+    const dotScale = followCenter ? Math.min(1.2, Math.max(0.25, S / 4.2)) : 1;
 
     // 图案平面始终面向当前相机（取相机世界矩阵的右/上/前方向），避免相机转到侧面时变成一条线
     let rx = 1, ry = 0, rz = 0;
@@ -270,16 +310,21 @@ export class Fireworks {
       const hz = rz * ca + uz * sa;
       const gold = i % 3 === 0 ? this.star : this.palette[2];
       const sp = 1.4 + r() * 1.2;
-      this._spawn(
+      const idx = this._spawn(
         x + hx * haloR, y + hy * haloR, z + hz * haloR,
         0, 0, 0,
         [gold[0] * 1.15, gold[1] * 1.15, gold[2] * 1.15],
         hold + 1.5 + r() * 0.5,
-        1.7 + r() * 1.2,
+        (1.7 + r() * 1.2) * dotScale,
         0, 0, 0.95,
         hold,
         [hx * sp + (r() - 0.5) * 0.6, hy * sp + 0.4, hz * sp + (r() - 0.5) * 0.6]
       );
+      if (followCenter) {
+        this.follow[idx] = 1;
+        this.localX[idx] = ca * haloR;
+        this.localY[idx] = sa * haloR;
+      }
     }
 
     for (let i = 0; i < sample.count; i++) {
@@ -296,16 +341,21 @@ export class Fireworks {
       ];
       const color = [sample.colors[i * 3], sample.colors[i * 3 + 1], sample.colors[i * 3 + 2]];
       const life = hold + 1.55 + r() * 0.5;
-      this._spawn(
+      const idx = this._spawn(
         x + rx * px + ux * py,
         y + ry * px + uy * py,
         z + rz * px + uz * py,
         0, 0, 0,
-        color, life, dotSize + r() * 1.0,
+        color, life, (dotSize + r() * 1.0) * dotScale,
         0, 0, 0.9,
         hold + r() * 0.12,
         outVel
       );
+      if (followCenter) {
+        this.follow[idx] = 1;
+        this.localX[idx] = px;
+        this.localY[idx] = py;
+      }
     }
   }
 
@@ -500,6 +550,15 @@ export class Fireworks {
       rk.t += dt;
       const p = Math.min(1, rk.t / rk.dur);
       const ease = 1 - Math.pow(1 - p, 2.2);
+      if (rk.type === 'text') {
+        // 相机自动旋转时持续跟踪画面中心，保证炸开瞬间文字仍在正中间
+        const c = this._centeredFormationPoint();
+        if (c) {
+          rk.tx = c.x;
+          rk.ty = c.y;
+          rk.tz = c.z;
+        }
+      }
       const x = rk.x + (rk.tx - rk.x) * ease;
       const y = rk.y + (rk.ty - rk.y) * ease;
       const z = rk.z + (rk.tz - rk.z) * ease;
@@ -522,7 +581,7 @@ export class Fireworks {
         if (rk.type === 'photo' && rk.sample) {
           this._explodeFormation(rk.tx, rk.ty, rk.tz, rk.sample, 1.0, 4.8, 2.3);
         } else if (rk.type === 'text' && rk.sample) {
-          this._explodeFormation(rk.tx, rk.ty, rk.tz, rk.sample, 2.2, 4.2, 1.7);
+          this._explodeFormation(rk.tx, rk.ty, rk.tz, rk.sample, 2.2, 4.2, 1.7, true);
         } else {
           this._explode(rk.tx, rk.ty, rk.tz, rk.style);
         }
@@ -548,6 +607,16 @@ export class Fireworks {
         if (this.hold[i] > 0) {
           this.alphas[i] = 0.92;
           this.sizes[i] = this.baseSize[i] * (0.85 + 0.15 * Math.sin(this.time * 8 + i * 1.7));
+          // 祝福语压轴：定格期间跟随画面正中心（相机自动旋转也不会飘走）
+          if (this.follow[i] && this.camera) {
+            const c = this._centeredFormationPoint();
+            const e = this.camera.matrixWorld.elements;
+            const lx = this.localX[i];
+            const ly = this.localY[i];
+            this.positions[i3] = c.x + e[0] * lx + e[4] * ly;
+            this.positions[i3 + 1] = c.y + e[1] * lx + e[5] * ly;
+            this.positions[i3 + 2] = c.z + e[2] * lx + e[6] * ly;
+          }
           continue;
         }
         this.vel[i3] = this.outVel[i3];
